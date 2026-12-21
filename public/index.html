@@ -3,45 +3,90 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Twiggy Genie</title>
 <style>
-  body { font-family: system-ui, sans-serif; max-width: 40rem; margin: auto; padding: 1rem; }
-  form { display: flex; flex-wrap: wrap; gap: .5rem; }
-  input, select, button { font: inherit; padding: .4rem; }
+  body { font-family: system-ui, sans-serif; max-width: 30rem; margin: auto; padding: 1rem; }
+  input, select, button { font: inherit; padding: .4rem; margin: .25rem 0; box-sizing: border-box; }
+  #account input, #account select { display: block; width: 100%; }
   button { background: #c2410c; color: white; border: 0; border-radius: 4px; }
-  li { margin: .6rem 0; }
 </style>
 <h1>Twiggy Genie</h1>
-<form>
+<p role="status"></p>
+
+<form id="account">
+  <input name="email" type="email" placeholder="Email" required>
+  <input name="password" type="password" placeholder="Password (8+ characters)" required>
+  <button value="login">Log in</button>
+  <p>New here? Fill these too, then sign up.</p>
   <select name="city" aria-label="City">
     <option>Bengaluru</option><option>Mumbai</option><option>Delhi</option>
     <option>Hyderabad</option><option>Chennai</option><option>Pune</option>
   </select>
+  <input name="address" placeholder="Address">
   <select name="diet" aria-label="Diet">
     <option>veg</option><option>jain</option><option>eggetarian</option><option>nonveg</option>
   </select>
-  <select name="allergens" aria-label="Allergy">
-    <option value="">no allergy</option><option>dairy</option><option>gluten</option>
-    <option>soy</option><option>peanut</option><option>tree_nut</option>
-    <option>egg</option><option>shellfish</option>
+  <select name="allergens" aria-label="Allergies (hold Ctrl to pick several)" multiple size="7">
+    <option>dairy</option><option>gluten</option><option>soy</option><option>peanut</option>
+    <option>tree_nut</option><option>egg</option><option>shellfish</option>
   </select>
-  <input name="maxPrice" type="number" min="1" placeholder="Max price ₹">
-  <button>Search</button>
+  <input name="budget" type="number" min="1" value="500" aria-label="Default budget in ₹">
+  <button value="signup">Sign up</button>
 </form>
-<p role="status"></p>
-<ul></ul>
+
+<section hidden>
+  <p id="profile"></p>
+  <form id="search">
+    <input name="maxPrice" type="number" min="1" placeholder="Max price ₹">
+    <button>Search</button>
+    <button type="button" id="logout">Log out</button>
+  </form>
+  <ul></ul>
+</section>
+
 <script>
-  const form = document.querySelector('form');
-  const list = document.querySelector('ul');
-  const status = document.querySelector('p');
-  form.addEventListener('submit', async (e) => {
+  const $ = (s) => document.querySelector(s);
+  const call = async (url, options = {}) => {
+    options.headers = { 'Content-Type': 'application/json',
+      Authorization: `Bearer ${localStorage.getItem('token')}` };
+    const res = await fetch(url, options);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error);
+    return data;
+  };
+
+  async function showUser() {
+    const me = await call('/api/me');
+    $('#profile').textContent = `${me.email} · ${me.city} · ${me.diet} · ` +
+      `allergies: ${me.allergens.join(', ') || 'none'} · budget ₹${me.budget}`;
+    $('#search').maxPrice.value = me.budget;
+    $('#account').hidden = true;
+    $('section').hidden = false;
+  }
+
+  $('#account').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const res = await fetch('/api/search?' + new URLSearchParams(new FormData(form)));
-    const dishes = await res.json();
-    list.replaceChildren(...dishes.map((d) => {
+    const data = new FormData(e.target);
+    const body = { ...Object.fromEntries(data),
+      allergens: data.getAll('allergens'), budget: Number(data.get('budget')) };
+    try {
+      const { token } = await call('/api/' + e.submitter.value,
+        { method: 'POST', body: JSON.stringify(body) });
+      localStorage.setItem('token', token);
+      $('[role=status]').textContent = '';
+      await showUser();
+    } catch (err) { $('[role=status]').textContent = err.message; }
+  });
+
+  $('#search').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const dishes = await call('/api/search?' + new URLSearchParams(new FormData(e.target)));
+    $('ul').replaceChildren(...dishes.map((d) => {
       const li = document.createElement('li');
-      // textContent shows data as plain text, never as code
       li.textContent = `${d.name}, ₹${d.price}, ${d.restaurant} (rating ${d.rating})`;
       return li;
     }));
-    status.textContent = dishes.length ? '' : 'No dishes match. Try a higher price.';
+    $('[role=status]').textContent = dishes.length ? '' : 'No dishes match. Try a higher price.';
   });
+
+  $('#logout').addEventListener('click', () => { localStorage.removeItem('token'); location.reload(); });
+  if (localStorage.getItem('token')) showUser().catch(() => localStorage.removeItem('token'));
 </script>

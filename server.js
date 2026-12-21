@@ -1,21 +1,20 @@
 import express from 'express';
 import { searchDishes } from './search.js';
+import { setup } from './db.js';
+import { auth, requireUser } from './auth.js';
 
 const app = express();
+app.use(express.json());
 app.use(express.static('public')); // serves the web page
+app.use('/api', auth);
 
-// Example: /api/search?city=Pune&diet=veg&allergens=peanut&maxPrice=300
-app.get('/api/search', (req, res) => {
-  const { city, diet = 'veg', allergens = '', maxPrice } = req.query;
-  res.json(
-    searchDishes({
-      city,
-      diet,
-      allergens: String(allergens).split(',').filter(Boolean),
-      maxPrice: maxPrice ? Number(maxPrice) : Infinity,
-    }),
-  );
+// Diet and allergies come from the saved profile, not from the request
+app.get('/api/search', requireUser, (req, res) => {
+  const { city, diet, allergens } = req.user;
+  const maxPrice = Number(req.query.maxPrice) || Infinity;
+  res.json(searchDishes({ city, diet, allergens, maxPrice }));
 });
 
+await setup();
 const port = process.env.PORT || 3000;
 app.listen(port, () => console.log(`Open http://localhost:${port}`));
