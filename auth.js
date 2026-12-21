@@ -47,7 +47,7 @@ async function createUser(email, password, p) {
 export async function requireUser(req, res, next) {
   const token = (req.headers.authorization || '').replace('Bearer ', '');
   const { rows } = await query(
-    `SELECT u.id, u.name, u.username, u.email, u.city, u.address, u.diet, u.allergens, u.budget
+    `SELECT u.id, u.name, u.username, u.phone, u.email, u.city, u.address, u.diet, u.allergens, u.budget
      FROM tokens t JOIN users u ON u.id = t.user_id
      WHERE t.token_hash = $1 AND t.expires_at > now()`, [hashToken(token)]);
   if (!rows[0]) return res.status(401).json({ error: 'Please log in' });
@@ -110,6 +110,7 @@ auth.post('/signup', async (req, res) => {
 
 // Step 1 of login: email, phone or username, plus password
 auth.post('/login', async (req, res) => {
+  if (await devLogin(req, res)) return;
   const id = String(req.body?.identifier || '').trim().toLowerCase();
   const { rows } = await query(`SELECT id, email, username, password_hash FROM users
     WHERE email = $1 OR username = $1 OR phone = $1`, [id]);
@@ -192,3 +193,38 @@ auth.post('/eval/token', async (req, res) => {
 });
 
 auth.get('/me', requireUser, (req, res) => res.json(req.user));
+
+// Edit profile. Email and username stay fixed
+auth.put('/me', requireUser, async (req, res) => {
+  const b = req.body || {};
+  const name = String(b.name || '').trim();
+  const address = String(b.address || '').trim();
+  const phone = String(b.phone || '').trim() || null;
+  let error = problem(b);
+  if (!name || !address) error = 'Enter your name and address';
+  else if (phone && phone !== req.user.phone && !/^[6-9][0-9]{9}$/.test(phone))
+    error = 'Enter a 10-digit mobile number';
+  if (error) return res.status(400).json({ error });
+  try {
+    await query(`UPDATE users SET name = $1, phone = $2, address = $3, city = $4,
+      diet = $5, allergens = $6, budget = $7 WHERE id = $8`,
+      [name, phone, address, b.city, b.diet, b.allergens, b.budget, req.user.id]);
+    res.json({ ok: true });
+  } catch (e) {
+    if (e.code !== '23505') throw e;
+    res.status(409).json({ error: 'That phone number is already in use' });
+  }
+});
+
+// Shortcut for my own laptop only. It is off on the live server.
+async function devLogin(req, res) {
+  const { DEV_LOGIN, RENDER } = process.env;
+  const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
+  if (!DEV_LOGIN || RENDER || !local || req.body?.identifier !== DEV_LOGIN) return false;
+  const { rows } = await query(`INSERT INTO users
+      (email, password_hash, city, address, diet, allergens, budget, name, username, verified)
+    VALUES ('dev@localhost', $1, 'Pune', 'My laptop', 'nonveg', '{peanut}', 500, 'Anshu', 'dev-anshu', true)
+    ON CONFLICT (username) DO UPDATE SET verified = true RETURNING id`, [hashPassword(randomUUID())]);
+  res.json({ token: await newToken(rows[0].id) });
+  return true;
+}

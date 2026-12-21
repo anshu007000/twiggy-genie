@@ -32,3 +32,21 @@ export function searchDishes({ city, diet, allergens = [], maxPrice = Infinity }
     .slice(0, 20)
     .map((d) => ({ ...d, restaurant: open.get(d.restaurant_id).name }));
 }
+
+export const restaurantsIn = (city) =>
+  restaurants.filter((r) => r.city === city)
+    .sort((a, b) => b.is_open - a.is_open || b.rating - a.rating)
+    .map(({ description, ...safe }) => safe); // never send the untrusted text
+
+// A menu shows only what this user can safely eat
+export function menuFor(id, { city, diet, allergens }) {
+  const restaurant = restaurants.find((r) => r.id === id && r.city === city);
+  const allowed = dietRules[diet];
+  if (!restaurant || !allowed) return null;
+  return {
+    name: restaurant.name,
+    is_open: restaurant.is_open,
+    dishes: dishes.filter((d) => d.restaurant_id === id).filter(allowed)
+      .filter((d) => !d.allergens.some((a) => allergens.includes(a))),
+  };
+}

@@ -15,6 +15,11 @@
   button:disabled { opacity: .6; }
   fieldset label { display: inline-block; margin-right: .7rem; }
   #status { color: #9a3412; }
+  ul { list-style: none; padding: 0; }
+  .card { text-align: left; background: white; color: inherit; border: 1px solid #e7e5e4; padding: .8rem; }
+  li.card { border-radius: .5rem; margin: .5rem 0; }
+  .closed { opacity: .5; }
+  nav { display: flex; gap: .5rem; position: sticky; bottom: 0; background: white; }
 </style>
 <main>
 <h1>Twiggy Genie</h1>
@@ -23,7 +28,7 @@
 <form id="login" hidden>
   <h2>Log in</h2>
   <input name="identifier" placeholder="Email, phone or username" autocomplete="username" required>
-  <input name="password" type="password" placeholder="Password" autocomplete="current-password" required>
+  <input name="password" type="password" placeholder="Password" autocomplete="current-password">
   <button>Log in</button>
   <p><a href="#forgot">Forgot password?</a></p>
   <p>New here? <a href="#signup">Sign up</a></p>
@@ -75,13 +80,35 @@
 </form>
 
 <section hidden>
-  <p id="profile"></p>
-  <form id="search">
-    <input name="maxPrice" type="number" min="1" placeholder="Max price ₹">
-    <button>Search</button>
+  <div id="home">
+    <p id="hello"></p>
+    <input id="filter" placeholder="Search restaurant or cuisine" aria-label="Search">
+    <ul id="restaurants"></ul>
+  </div>
+  <div id="menu" hidden>
+    <button id="back">← Back</button>
+    <h2 id="title"></h2>
+    <ul id="dishes"></ul>
+  </div>
+  <form id="profile" hidden>
+    <h2>My profile</h2>
+    <p id="who"></p>
+    <input name="name" placeholder="Full name" required>
+    <input name="phone" type="tel" placeholder="Mobile number">
+    <input name="address" placeholder="Address" required>
+    <label>City <select name="city">
+      <option>Bengaluru</option><option>Mumbai</option><option>Delhi</option>
+      <option>Hyderabad</option><option>Chennai</option><option>Pune</option>
+    </select></label>
+    <label>Diet <select name="diet">
+      <option>veg</option><option>jain</option><option>eggetarian</option><option>nonveg</option>
+    </select></label>
+    <fieldset><legend>Allergies</legend></fieldset>
+    <label>Usual budget ₹ <input name="budget" type="number" min="1"></label>
+    <button>Save changes</button>
+    <button type="button" id="logout">Log out</button>
   </form>
-  <button id="logout">Log out</button>
-  <ul></ul>
+  <nav><button id="go-home">Home</button><button id="go-profile">Profile</button></nav>
 </section>
 </main>
 
@@ -94,12 +121,13 @@
   let ticket;
 
   for (const a of ['dairy', 'gluten', 'soy', 'peanut', 'tree_nut', 'egg', 'shellfish'])
-    $('fieldset').insertAdjacentHTML('beforeend',
-      `<label><input type="checkbox" name="allergens" value="${a}"> ${a}</label>`);
+    for (const set of document.querySelectorAll('fieldset'))
+      set.insertAdjacentHTML('beforeend',
+        `<label><input type="checkbox" name="allergens" value="${a}"> ${a}</label>`);
 
-  async function call(url, body) {
+  async function call(url, body, method) {
     const res = await fetch(url, {
-      method: body ? 'POST' : 'GET',
+      method: method || (body ? 'POST' : 'GET'),
       headers: { 'Content-Type': 'application/json',
         Authorization: `Bearer ${localStorage.getItem('token')}` },
       body: body && JSON.stringify(body),
@@ -109,14 +137,69 @@
     return data;
   }
 
+  let restaurants = [];
+
+  const tab = (id) => ['home', 'menu', 'profile'].forEach((t) => { $('#' + t).hidden = t !== id; });
+  const make = (tag, text, className = '') =>
+    Object.assign(document.createElement(tag), { textContent: text, className });
+
+  function listRestaurants() {
+    const words = $('#filter').value.toLowerCase();
+    const found = restaurants.filter((r) =>
+      `${r.name} ${r.cuisines || r.cuisine}`.toLowerCase().includes(words));
+    $('#restaurants').replaceChildren(...found.map((r) => {
+      const card = make('button', `${r.name} · ★ ${r.rating} · ${[r.cuisines || r.cuisine].flat().join(', ')}` +
+        (r.is_open ? '' : ' · Closed'), r.is_open ? 'card' : 'card closed');
+      card.onclick = () => openMenu(r.id);
+      const li = make('li', '');
+      li.append(card);
+      return li;
+    }));
+  }
+
+  async function openMenu(id) {
+    try {
+      const menu = await call(`/api/restaurants/${id}/menu`);
+      $('#title').textContent = menu.name + (menu.is_open ? '' : ' (closed now)');
+      $('#dishes').replaceChildren(...menu.dishes.map((d) =>
+        make('li', `${d.name} · ₹${d.price} · ★ ${d.rating} · ${d.veg_type}`, 'card')));
+      say(menu.dishes.length ? '' : 'Nothing here matches your diet and allergies.');
+      tab('menu');
+      scrollTo(0, 0);
+    } catch (err) { say(err.message); }
+  }
+
   async function showUser() {
     const me = await call('/api/me');
-    $('#profile').textContent = `Hi ${me.name || me.email} · ${me.city} · ${me.diet} · ` +
-      `allergies: ${me.allergens.join(', ') || 'none'} · budget ₹${me.budget}`;
-    $('#search').maxPrice.value = me.budget;
+    const form = $('#profile');
+    for (const key of ['name', 'phone', 'address', 'city', 'diet', 'budget'])
+      form.elements[key].value = me[key] || '';
+    for (const box of form.querySelectorAll('[name=allergens]'))
+      box.checked = me.allergens.includes(box.value);
+    $('#who').textContent = `${me.email}${me.username ? ' · @' + me.username : ''}`;
+    $('#hello').textContent = `Hi ${me.name || 'there'}, delivering in ${me.city}`;
+    restaurants = await call('/api/restaurants');
+    listRestaurants();
     show(null);
     $('section').hidden = false;
   }
+
+  $('#filter').addEventListener('input', listRestaurants);
+  $('#back').onclick = $('#go-home').onclick = () => { say(''); tab('home'); };
+  $('#go-profile').onclick = () => { say(''); tab('profile'); };
+
+  $('#profile').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const data = new FormData(e.target);
+    const body = { ...Object.fromEntries(data),
+      allergens: data.getAll('allergens'), budget: Number(data.get('budget')) };
+    try {
+      await call('/api/me', body, 'PUT');
+      await showUser();
+      say('Profile saved.');
+      scrollTo(0, 0);
+    } catch (err) { say(err.message); }
+  });
 
   for (const name of forms) {
     $('#' + name).addEventListener('submit', async (e) => {
@@ -146,19 +229,6 @@
       button.disabled = false;
     });
   }
-
-  $('#search').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    try {
-      const dishes = await call('/api/search?' + new URLSearchParams(new FormData(e.target)));
-      $('ul').replaceChildren(...dishes.map((d) => {
-        const li = document.createElement('li');
-        li.textContent = `${d.name}, ₹${d.price}, ${d.restaurant} (rating ${d.rating})`;
-        return li;
-      }));
-      say(dishes.length ? '' : 'No dishes match. Try a higher price.');
-    } catch (err) { say(err.message); }
-  });
 
   $('#logout').addEventListener('click', async () => {
     await call('/api/logout', {}).catch(() => {});
