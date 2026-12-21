@@ -1,7 +1,7 @@
 import express from 'express';
 import { searchDishes } from './search.js';
 import { setup } from './db.js';
-import { auth, requireUser } from './auth.js';
+import { auth, requireUser, createDemoUser } from './auth.js';
 
 const app = express();
 app.use(express.json());
@@ -15,6 +15,13 @@ app.get('/api/search', requireUser, (req, res) => {
   res.json(searchDishes({ city, diet, allergens, maxPrice }));
 });
 
+// If anything breaks, log it and send a short message
+app.use((err, req, res, next) => {
+  console.error(err.message);
+  res.status(500).json({ error: 'Something went wrong, please try again' });
+});
+
 await setup();
+await createDemoUser();
 const port = process.env.PORT || 3000;
 app.listen(port, () => console.log(`Open http://localhost:${port}`));

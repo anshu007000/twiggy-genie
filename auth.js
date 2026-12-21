@@ -1,10 +1,13 @@
-import { randomBytes, randomUUID, scryptSync, createHash, timingSafeEqual } from 'node:crypto';
+import { randomBytes, randomUUID, randomInt, scryptSync, createHash, timingSafeEqual } from 'node:crypto';
 import express from 'express';
 import { query } from './db.js';
+import { sendEmail } from './email.js';
 
 const CITIES = ['Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad', 'Chennai', 'Pune'];
 const DIETS = ['veg', 'jain', 'eggetarian', 'nonveg'];
 const ALLERGENS = ['dairy', 'gluten', 'soy', 'peanut', 'tree_nut', 'egg', 'shellfish'];
+
+const DEMO = 'testuser';
 
 // We never store real passwords or tokens, only scrambled versions (hashes)
 const hashPassword = (password, salt = randomBytes(16).toString('hex')) =>
@@ -32,9 +35,11 @@ function problem({ city, diet, allergens, budget }) {
 
 async function createUser(email, password, p) {
   const { rows } = await query(
-    `INSERT INTO users (email, password_hash, city, address, diet, allergens, budget)
-     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-    [email, hashPassword(password), p.city, p.address || '', p.diet, p.allergens, p.budget]);
+    `INSERT INTO users (email, password_hash, city, address, diet, allergens, budget,
+       name, phone, username)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+    [email, hashPassword(password), p.city, p.address || '', p.diet, p.allergens, p.budget,
+      p.name || null, p.phone || null, p.username || null]);
   return rows[0].id;
 }
 
@@ -42,7 +47,7 @@ async function createUser(email, password, p) {
 export async function requireUser(req, res, next) {
   const token = (req.headers.authorization || '').replace('Bearer ', '');
   const { rows } = await query(
-    `SELECT u.id, u.email, u.city, u.address, u.diet, u.allergens, u.budget
+    `SELECT u.id, u.name, u.username, u.email, u.city, u.address, u.diet, u.allergens, u.budget
      FROM tokens t JOIN users u ON u.id = t.user_id
      WHERE t.token_hash = $1 AND t.expires_at > now()`, [hashToken(token)]);
   if (!rows[0]) return res.status(401).json({ error: 'Please log in' });
@@ -52,31 +57,130 @@ export async function requireUser(req, res, next) {
 
 export const auth = express.Router();
 
+// Emails a 6-digit code. The ticket says which sign-in the code belongs to
+async function sendCode(userId, email, purpose = 'login') {
+  const recent = await query(
+    `SELECT 1 FROM codes WHERE user_id = $1 AND expires_at > now() + interval '9 minutes'`, [userId]);
+  if (recent.rows[0]) return null; // at most one code per minute
+  const code = String(randomInt(100000, 1000000));
+  const ticket = randomUUID();
+  await query('DELETE FROM codes WHERE user_id = $1', [userId]);
+  await query(`INSERT INTO codes (ticket, user_id, code_hash, purpose, expires_at)
+    VALUES ($1, $2, $3, $4, now() + interval '10 minutes')`,
+    [ticket, userId, hashToken(code), purpose]);
+  await sendEmail(email, code);
+  return ticket;
+}
+
+const codeReply = (res, ticket) => ticket
+  ? res.json({ ticket })
+  : res.status(429).json({ error: 'Please wait a minute before asking for another code' });
+
 auth.post('/signup', async (req, res) => {
   const body = req.body || {};
-  const email = String(body.email || '').trim().toLowerCase();
+  const text = (key) => String(body[key] || '').trim();
+  const p = { ...body, name: text('name'), phone: text('phone'), address: text('address'),
+    email: text('email').toLowerCase(), username: text('username').toLowerCase() };
   const password = String(body.password || '');
-  if (!email.includes('@') || password.length < 8)
-    return res.status(400).json({ error: 'Enter an email and a password of 8+ characters' });
-  const error = problem(body);
+
+  let error = null;
+  if (!p.name || !p.address) error = 'Enter your name and address';
+  else if (!/^[6-9][0-9]{9}$/.test(p.phone)) error = 'Enter a 10-digit mobile number';
+  else if (!/^[^ @]+@[^ @]+[.][^ @]+$/.test(p.email)) error = 'Enter a valid email';
+  // a letter is required so a username can never look like a phone number
+  else if (!/^(?=.*[a-z])[a-z0-9]{5,20}$/.test(p.username))
+    error = 'Username: 5 to 20 letters and numbers, with at least one letter';
+  else if (password.length < 8) error = 'Password needs 8 or more characters';
+  else error = problem(p);
   if (error) return res.status(400).json({ error });
+
+  // Forget older sign-ups that were never verified, so they don't block these details
+  await query(`DELETE FROM users u WHERE NOT verified
+    AND (email = $1 OR phone = $2 OR username = $3)
+    AND NOT EXISTS (SELECT 1 FROM tokens t WHERE t.user_id = u.id)`,
+    [p.email, p.phone, p.username]);
   try {
-    const id = await createUser(email, password, body);
-    res.json({ token: await newToken(id) });
+    const id = await createUser(p.email, password, p);
+    codeReply(res, await sendCode(id, p.email));
   } catch (e) {
-    if (e.code !== '23505') throw e; // 23505 = email already used
-    res.status(409).json({ error: 'That email already has an account' });
+    if (e.code !== '23505') throw e; // 23505 = already used
+    res.status(409).json({ error: 'That email, phone or username is already in use' });
   }
 });
 
+// Step 1 of login: email, phone or username, plus password
 auth.post('/login', async (req, res) => {
-  const { email = '', password = '' } = req.body || {};
-  const { rows } = await query('SELECT id, password_hash FROM users WHERE email = $1',
-    [String(email).trim().toLowerCase()]);
-  if (!rows[0] || !passwordMatches(String(password), rows[0].password_hash))
-    return res.status(401).json({ error: 'Wrong email or password' });
-  res.json({ token: await newToken(rows[0].id) });
+  const id = String(req.body?.identifier || '').trim().toLowerCase();
+  const { rows } = await query(`SELECT id, email, username, password_hash FROM users
+    WHERE email = $1 OR username = $1 OR phone = $1`, [id]);
+  const user = rows[0];
+  if (!user || !passwordMatches(String(req.body?.password || ''), user.password_hash))
+    return res.status(401).json({ error: 'Wrong details or password' });
+  // The public test account for the organisers skips the email code
+  if (user.username === DEMO) return res.json({ token: await newToken(user.id) });
+  codeReply(res, await sendCode(user.id, user.email));
 });
+
+// Returns the user id if the code is right (5 tries, 10 minutes), otherwise null
+async function checkCode(ticket, code, purpose) {
+  const { rows } = await query(`UPDATE codes SET attempts = attempts + 1
+    WHERE ticket = $1 AND purpose = $2 AND attempts < 5 AND expires_at > now()
+    RETURNING user_id, code_hash`, [String(ticket), purpose]);
+  if (!rows[0] || rows[0].code_hash !== hashToken(String(code).trim())) return null;
+  if (purpose !== 'reset') await query('DELETE FROM codes WHERE ticket = $1', [String(ticket)]);
+  return rows[0].user_id;
+}
+
+// Step 2 of sign up and login
+auth.post('/verify', async (req, res) => {
+  const { ticket = '', code = '' } = req.body || {};
+  const userId = await checkCode(ticket, code, 'login');
+  if (!userId) return res.status(401).json({ error: 'Wrong or expired code' });
+  await query('UPDATE users SET verified = true WHERE id = $1', [userId]);
+  res.json({ token: await newToken(userId) });
+});
+
+auth.post('/forgot', async (req, res) => {
+  const id = String(req.body?.identifier || '').trim().toLowerCase();
+  const { rows } = await query(`SELECT id, email, username FROM users
+    WHERE email = $1 OR username = $1 OR phone = $1`, [id]);
+  // Same kind of answer when there is no account, so this screen reveals nothing
+  if (!rows[0] || rows[0].username === DEMO) return res.json({ ticket: randomUUID() });
+  codeReply(res, await sendCode(rows[0].id, rows[0].email, 'reset'));
+});
+
+auth.post('/reset', async (req, res) => {
+  const { ticket = '', code = '' } = req.body || {};
+  const password = String(req.body?.password || '');
+  if (password.length < 8)
+    return res.status(400).json({ error: 'Password needs 8 or more characters' });
+  const userId = await checkCode(ticket, code, 'reset');
+  if (!userId) return res.status(401).json({ error: 'Wrong or expired code' });
+  const { rows } = await query('SELECT password_hash FROM users WHERE id = $1', [userId]);
+  if (passwordMatches(password, rows[0].password_hash))
+    return res.status(400).json({ error: 'New password must be different from your old one' });
+  await query('DELETE FROM codes WHERE ticket = $1', [String(ticket)]);
+  await query('UPDATE users SET password_hash = $1, verified = true WHERE id = $2',
+    [hashPassword(password), userId]);
+  await query('DELETE FROM tokens WHERE user_id = $1', [userId]); // log out everywhere
+  res.json({ token: await newToken(userId) });
+});
+
+auth.post('/logout', requireUser, async (req, res) => {
+  const token = req.headers.authorization.replace('Bearer ', '');
+  await query('DELETE FROM tokens WHERE token_hash = $1', [hashToken(token)]);
+  res.json({ ok: true });
+});
+
+export async function createDemoUser() {
+  const password = process.env.DEMO_PASSWORD;
+  if (!password) return;
+  await query(`INSERT INTO users (email, password_hash, city, address, diet, allergens,
+      budget, name, phone, username, verified)
+    VALUES ('testuser@demo.local', $1, 'Pune', 'Test street 1', 'veg', '{peanut}',
+      500, 'Test User', '0000000000', $2, true)
+    ON CONFLICT (username) DO UPDATE SET password_hash = $1`, [hashPassword(password), DEMO]);
+}
 
 // Required by the organisers' tests: a fresh user with the given profile
 auth.post('/eval/token', async (req, res) => {

@@ -3,33 +3,75 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Twiggy Genie</title>
 <style>
-  body { font-family: system-ui, sans-serif; max-width: 30rem; margin: auto; padding: 1rem; }
-  input, select, button { font: inherit; padding: .4rem; margin: .25rem 0; box-sizing: border-box; }
-  #account input, #account select { display: block; width: 100%; }
-  button { background: #c2410c; color: white; border: 0; border-radius: 4px; }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, sans-serif; background: #fff7ed; color: #1c1917; margin: 0; padding: 1rem; }
+  main { max-width: 28rem; margin: 2rem auto; background: white; padding: 1.5rem;
+    border-radius: 1rem; box-shadow: 0 4px 20px #0001; }
+  h1 { color: #c2410c; margin-top: 0; }
+  input, select, button { font: inherit; padding: .6rem; border-radius: .5rem; }
+  input, select { border: 1px solid #a8a29e; margin: .3rem 0; }
+  input:not([type=checkbox]), select, button { display: block; width: 100%; }
+  button { background: #c2410c; color: white; border: 0; margin: .5rem 0; cursor: pointer; }
+  button:disabled { opacity: .6; }
+  fieldset label { display: inline-block; margin-right: .7rem; }
+  #status { color: #9a3412; }
 </style>
+<main>
 <h1>Twiggy Genie</h1>
-<p role="status"></p>
+<p id="status" role="status"></p>
 
-<form id="account">
-  <input name="email" type="email" placeholder="Email" required>
-  <input name="password" type="password" placeholder="Password (8+ characters)" required>
-  <button value="login">Log in</button>
-  <p>New here? Fill these too, then sign up.</p>
-  <select name="city" aria-label="City">
+<form id="login" hidden>
+  <h2>Log in</h2>
+  <input name="identifier" placeholder="Email, phone or username" autocomplete="username" required>
+  <input name="password" type="password" placeholder="Password" autocomplete="current-password" required>
+  <button>Log in</button>
+  <p><a href="#forgot">Forgot password?</a></p>
+  <p>New here? <a href="#signup">Sign up</a></p>
+</form>
+
+<form id="signup" hidden>
+  <h2>Sign up</h2>
+  <input name="name" placeholder="Full name" required>
+  <input name="phone" type="tel" placeholder="10-digit mobile number" required>
+  <input name="email" type="email" placeholder="Email (Gmail works)" required>
+  <input name="username" placeholder="Username (5+ letters and numbers)" required>
+  <input name="password" type="password" placeholder="Password (8+ characters)" minlength="8" required>
+  <input name="address" placeholder="Address" required>
+  <label>City <select name="city">
     <option>Bengaluru</option><option>Mumbai</option><option>Delhi</option>
     <option>Hyderabad</option><option>Chennai</option><option>Pune</option>
-  </select>
-  <input name="address" placeholder="Address">
-  <select name="diet" aria-label="Diet">
+  </select></label>
+  <label>Diet <select name="diet">
     <option>veg</option><option>jain</option><option>eggetarian</option><option>nonveg</option>
-  </select>
-  <select name="allergens" aria-label="Allergies (hold Ctrl to pick several)" multiple size="7">
-    <option>dairy</option><option>gluten</option><option>soy</option><option>peanut</option>
-    <option>tree_nut</option><option>egg</option><option>shellfish</option>
-  </select>
-  <input name="budget" type="number" min="1" value="500" aria-label="Default budget in ₹">
-  <button value="signup">Sign up</button>
+  </select></label>
+  <fieldset><legend>Allergies</legend></fieldset>
+  <label>Usual budget ₹ <input name="budget" type="number" min="1" value="500"></label>
+  <button>Sign up</button>
+  <p>Have an account? <a href="#login">Log in</a></p>
+</form>
+
+<form id="forgot" hidden>
+  <h2>Forgot password</h2>
+  <input name="identifier" placeholder="Email, phone or username" required>
+  <button>Send code</button>
+  <p><a href="#login">Back to log in</a></p>
+</form>
+
+<form id="verify" hidden>
+  <h2>Check your email</h2>
+  <p>If the account exists, we sent a code. It can take a minute. Check spam too.</p>
+  <input name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="6-digit code" required>
+  <button>Verify</button>
+  <p><a href="#login">Start again</a></p>
+</form>
+
+<form id="reset" hidden>
+  <h2>Set a new password</h2>
+  <p>If the account exists, we sent a code to its email.</p>
+  <input name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="6-digit code" required>
+  <input name="password" type="password" placeholder="New password (8+ characters)" minlength="8" required>
+  <button>Change password</button>
+  <p><a href="#login">Start again</a></p>
 </form>
 
 <section hidden>
@@ -37,56 +79,104 @@
   <form id="search">
     <input name="maxPrice" type="number" min="1" placeholder="Max price ₹">
     <button>Search</button>
-    <button type="button" id="logout">Log out</button>
   </form>
+  <button id="logout">Log out</button>
   <ul></ul>
 </section>
+</main>
 
 <script>
   const $ = (s) => document.querySelector(s);
-  const call = async (url, options = {}) => {
-    options.headers = { 'Content-Type': 'application/json',
-      Authorization: `Bearer ${localStorage.getItem('token')}` };
-    const res = await fetch(url, options);
+  const forms = ['login', 'signup', 'forgot', 'verify', 'reset'];
+  const say = (text) => { $('#status').textContent = text; };
+  const show = (id) => forms.forEach((f) => { $('#' + f).hidden = f !== id; });
+  const page = () => (['#signup', '#forgot'].includes(location.hash) ? location.hash.slice(1) : 'login');
+  let ticket;
+
+  for (const a of ['dairy', 'gluten', 'soy', 'peanut', 'tree_nut', 'egg', 'shellfish'])
+    $('fieldset').insertAdjacentHTML('beforeend',
+      `<label><input type="checkbox" name="allergens" value="${a}"> ${a}</label>`);
+
+  async function call(url, body) {
+    const res = await fetch(url, {
+      method: body ? 'POST' : 'GET',
+      headers: { 'Content-Type': 'application/json',
+        Authorization: `Bearer ${localStorage.getItem('token')}` },
+      body: body && JSON.stringify(body),
+    });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error);
     return data;
-  };
+  }
 
   async function showUser() {
     const me = await call('/api/me');
-    $('#profile').textContent = `${me.email} · ${me.city} · ${me.diet} · ` +
+    $('#profile').textContent = `Hi ${me.name || me.email} · ${me.city} · ${me.diet} · ` +
       `allergies: ${me.allergens.join(', ') || 'none'} · budget ₹${me.budget}`;
     $('#search').maxPrice.value = me.budget;
-    $('#account').hidden = true;
+    show(null);
     $('section').hidden = false;
   }
 
-  $('#account').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const data = new FormData(e.target);
-    const body = { ...Object.fromEntries(data),
-      allergens: data.getAll('allergens'), budget: Number(data.get('budget')) };
-    try {
-      const { token } = await call('/api/' + e.submitter.value,
-        { method: 'POST', body: JSON.stringify(body) });
-      localStorage.setItem('token', token);
-      $('[role=status]').textContent = '';
-      await showUser();
-    } catch (err) { $('[role=status]').textContent = err.message; }
-  });
+  for (const name of forms) {
+    $('#' + name).addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const data = new FormData(e.target);
+      const body = Object.fromEntries(data);
+      if (name === 'signup') {
+        body.allergens = data.getAll('allergens');
+        body.budget = Number(body.budget);
+      }
+      if (name === 'verify' || name === 'reset') body.ticket = ticket;
+      const button = e.target.querySelector('button');
+      button.disabled = true;
+      say('Please wait…');
+      try {
+        const reply = await call('/api/' + name, body);
+        say('');
+        e.target.reset();
+        if (reply.ticket) {
+          ticket = reply.ticket;
+          show(name === 'forgot' ? 'reset' : 'verify');
+        } else {
+          localStorage.setItem('token', reply.token);
+          await showUser();
+        }
+      } catch (err) { say(err.message); }
+      button.disabled = false;
+    });
+  }
 
   $('#search').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const dishes = await call('/api/search?' + new URLSearchParams(new FormData(e.target)));
-    $('ul').replaceChildren(...dishes.map((d) => {
-      const li = document.createElement('li');
-      li.textContent = `${d.name}, ₹${d.price}, ${d.restaurant} (rating ${d.rating})`;
-      return li;
-    }));
-    $('[role=status]').textContent = dishes.length ? '' : 'No dishes match. Try a higher price.';
+    try {
+      const dishes = await call('/api/search?' + new URLSearchParams(new FormData(e.target)));
+      $('ul').replaceChildren(...dishes.map((d) => {
+        const li = document.createElement('li');
+        li.textContent = `${d.name}, ₹${d.price}, ${d.restaurant} (rating ${d.rating})`;
+        return li;
+      }));
+      say(dishes.length ? '' : 'No dishes match. Try a higher price.');
+    } catch (err) { say(err.message); }
   });
 
-  $('#logout').addEventListener('click', () => { localStorage.removeItem('token'); location.reload(); });
-  if (localStorage.getItem('token')) showUser().catch(() => localStorage.removeItem('token'));
+  $('#logout').addEventListener('click', async () => {
+    await call('/api/logout', {}).catch(() => {});
+    localStorage.removeItem('token');
+    location.href = '/';
+  });
+
+  // "Start again" and the other links switch screens
+  document.addEventListener('click', (e) => {
+    const link = e.target.closest('a');
+    if (!link) return;
+    e.preventDefault();
+    history.replaceState(null, '', link.getAttribute('href'));
+    say('');
+    show(page());
+  });
+
+  if (localStorage.getItem('token'))
+    showUser().catch(() => { localStorage.removeItem('token'); show(page()); });
+  else show(page());
 </script>
