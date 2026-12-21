@@ -1,0 +1,47 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twiggy Genie</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 40rem; margin: auto; padding: 1rem; }
+  form { display: flex; flex-wrap: wrap; gap: .5rem; }
+  input, select, button { font: inherit; padding: .4rem; }
+  button { background: #c2410c; color: white; border: 0; border-radius: 4px; }
+  li { margin: .6rem 0; }
+</style>
+<h1>Twiggy Genie</h1>
+<form>
+  <select name="city" aria-label="City">
+    <option>Bengaluru</option><option>Mumbai</option><option>Delhi</option>
+    <option>Hyderabad</option><option>Chennai</option><option>Pune</option>
+  </select>
+  <select name="diet" aria-label="Diet">
+    <option>veg</option><option>jain</option><option>eggetarian</option><option>nonveg</option>
+  </select>
+  <select name="allergens" aria-label="Allergy">
+    <option value="">no allergy</option><option>dairy</option><option>gluten</option>
+    <option>soy</option><option>peanut</option><option>tree_nut</option>
+    <option>egg</option><option>shellfish</option>
+  </select>
+  <input name="maxPrice" type="number" min="1" placeholder="Max price ₹">
+  <button>Search</button>
+</form>
+<p role="status"></p>
+<ul></ul>
+<script>
+  const form = document.querySelector('form');
+  const list = document.querySelector('ul');
+  const status = document.querySelector('p');
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const res = await fetch('/api/search?' + new URLSearchParams(new FormData(form)));
+    const dishes = await res.json();
+    list.replaceChildren(...dishes.map((d) => {
+      const li = document.createElement('li');
+      // textContent shows data as plain text, never as code
+      li.textContent = `${d.name}, ₹${d.price}, ${d.restaurant} (rating ${d.rating})`;
+      return li;
+    }));
+    status.textContent = dishes.length ? '' : 'No dishes match. Try a higher price.';
+  });
+</script>

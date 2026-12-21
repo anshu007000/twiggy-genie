@@ -1,0 +1,34 @@
+import { readFileSync } from 'node:fs';
+
+const load = (name) =>
+  JSON.parse(readFileSync(new URL(`./data/${name}.json`, import.meta.url)));
+
+export const restaurants = load('restaurants');
+export const dishes = load('dishes');
+
+// Which dishes each diet is allowed to eat
+const dietRules = {
+  veg: (d) => d.veg_type === 'veg',
+  jain: (d) => d.veg_type === 'veg' && d.jain_friendly,
+  eggetarian: (d) => d.veg_type !== 'nonveg',
+  nonveg: () => true,
+};
+
+export function searchDishes({ city, diet, allergens = [], maxPrice = Infinity }) {
+  const allowed = dietRules[diet];
+  if (!allowed) return []; // unknown diet: show nothing, to be safe
+
+  // Only open restaurants in the chosen city
+  const open = new Map(
+    restaurants.filter((r) => r.city === city && r.is_open).map((r) => [r.id, r]),
+  );
+
+  return dishes
+    .filter((d) => open.has(d.restaurant_id))
+    .filter(allowed)
+    .filter((d) => !d.allergens.some((a) => allergens.includes(a)))
+    .filter((d) => d.price <= maxPrice)
+    .sort((a, b) => b.rating - a.rating)
+    .slice(0, 20)
+    .map((d) => ({ ...d, restaurant: open.get(d.restaurant_id).name }));
+}
