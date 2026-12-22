@@ -24,6 +24,8 @@ async function newToken(userId) {
 }
 
 // Returns an error message, or null if the profile is fine
+export const LIKES = ['Spicy', 'Sweet', 'North Indian', 'South Indian', 'Chinese', 'Biryani', 'Street Food', 'Seafood', 'Healthy', 'Desserts'];
+
 function problem({ city, diet, allergens, budget }) {
   if (!CITIES.includes(city)) return 'Unknown city';
   if (!DIETS.includes(diet)) return 'Unknown diet';
@@ -48,7 +50,7 @@ async function createUser(email, password, p) {
 export async function requireUser(req, res, next) {
   const token = (req.headers.authorization || '').replace('Bearer ', '');
   const { rows } = await query(
-    `SELECT u.id, u.name, u.username, u.phone, u.email, u.city, u.address, u.diet, u.allergens, u.budget
+    `SELECT u.id, u.name, u.username, u.phone, u.email, u.city, u.address, u.diet, u.allergens, u.budget, u.likes
      FROM tokens t JOIN users u ON u.id = t.user_id
      WHERE t.token_hash = $1 AND t.expires_at > now()`, [hashToken(token)]);
   if (!rows[0]) return res.status(401).json({ error: 'Please log in' });
@@ -210,8 +212,9 @@ auth.put('/me', requireUser, async (req, res) => {
   if (error) return res.status(400).json({ error });
   try {
     await query(`UPDATE users SET name = $1, phone = $2, address = $3, city = $4,
-      diet = $5, allergens = $6, budget = $7 WHERE id = $8`,
-      [name, phone, address, b.city, b.diet, b.allergens, budget, req.user.id]);
+      diet = $5, allergens = $6, budget = $7, likes = $8 WHERE id = $9`,
+      [name, phone, address, b.city, b.diet, b.allergens, budget,
+        Array.isArray(b.likes) ? LIKES.filter((l) => b.likes.includes(l)) : req.user.likes, req.user.id]);
     res.json({ ok: true });
   } catch (e) {
     if (e.code !== '23505') throw e;

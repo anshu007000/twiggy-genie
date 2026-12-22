@@ -392,6 +392,21 @@
   #no-result { text-align: center; padding: 2.5rem 1rem; border: 1px dashed #ffffff2b; border-radius: 1.3rem; }
   #no-result strong { font-size: 1.4rem; }
   #no-result button { width: auto; display: block; margin: .8rem auto 0; }
+  #types { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; margin: 0 0 1rem; }
+  #types[hidden] { display: none; }
+  #types button { width: auto; margin: 0; padding: .4rem 1.1rem; font-size: .85rem; background: none; border: 1px solid #ffffff38; color: #fff; }
+  #types button[aria-pressed=true] { border-color: var(--pink); background: #f0316b45; }
+  #types button.veg[aria-pressed=true] { border-color: #22c55e; background: #22c55e33; }
+  #types button.egg[aria-pressed=true] { border-color: #fbbf24; background: #fbbf2433; }
+  #types button.nonveg[aria-pressed=true] { border-color: #ff4d4f; background: #ff4d4f33; }
+  #likes { margin: .8rem 0; }
+  #likes strong { display: block; margin-bottom: .5rem; }
+  #likes .like { display: inline-block; margin: 0 .4rem .5rem 0; cursor: pointer; }
+  #likes input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  #likes span { display: inline-block; padding: .35rem .9rem; border-radius: 2rem; border: 1px solid #ffffff38; font-size: .85rem; }
+  #likes input:checked + span { border-color: var(--pink); background: #f0316b45; }
+  #likes input:focus-visible + span { outline: 2px solid #fff; }
+  body.searching #home { padding-bottom: 60vh; }
 </style>
 <main>
 <h1>Twiggy Genie</h1>
@@ -427,7 +442,7 @@
     <option>Hyderabad</option><option>Chennai</option><option>Pune</option>
   </select></label>
   <label>Diet <select name="diet">
-    <option>veg</option><option>jain</option><option>eggetarian</option><option>nonveg</option>
+    <option value="veg">Veg only (no egg, no meat)</option><option value="jain">Jain only</option><option value="eggetarian">Veg and egg (no meat)</option><option value="nonveg">Everything (veg, egg and non-veg)</option>
   </select></label>
   <fieldset><legend>Allergies</legend></fieldset>
   <button>Sign up</button>
@@ -516,6 +531,7 @@
     </div>
     <div id="categories"></div>
     <div class="row"><h3>Popular restaurants <small id="count"></small></h3><button id="all">View all →</button><input id="filter" placeholder="Search dish, restaurant or cuisine" aria-label="Search"></div>
+    <div id="types" role="group" aria-label="Show food type" hidden></div>
     <ul id="dish-hits" class="hits" hidden></ul>
     <ul id="restaurants"></ul>
     <div id="no-result" hidden></div>
@@ -560,9 +576,10 @@
       <option>Hyderabad</option><option>Chennai</option><option>Pune</option>
     </select></label>
     <label>Diet <select name="diet">
-      <option>veg</option><option>jain</option><option>eggetarian</option><option>nonveg</option>
+      <option value="veg">Veg only (no egg, no meat)</option><option value="jain">Jain only</option><option value="eggetarian">Veg and egg (no meat)</option><option value="nonveg">Everything (veg, egg and non-veg)</option>
     </select></label>
     <fieldset><legend>Allergies</legend></fieldset>
+    <div id="likes"><strong>Food I like (optional, pick any)</strong></div>
     <button>Save changes</button>
     <button type="button" id="logout">Log out</button>
   </form>
@@ -616,7 +633,8 @@
     const words = $('#filter').value.trim().toLowerCase();
     const found = restaurants.filter((r) =>
       (category === 'All' || cuisinesOf(r).some((c) => c.toLowerCase() === category.toLowerCase())) &&
-      `${r.name} ${cuisinesOf(r).join(' ')}`.toLowerCase().includes(words));
+      `${r.name} ${cuisinesOf(r).join(' ')}`.toLowerCase().includes(words) &&
+      (!types.size || !dishes || dishes.some((m) => m.r.id === r.id && wanted(m.d))));
     $('#count').textContent = found.length === restaurants.length
       ? `${restaurants.length} restaurants` : `${found.length} of ${restaurants.length}`;
     $('#restaurants').replaceChildren(...found.map((r) => {
@@ -688,8 +706,9 @@
 
   function renderDishes() {
     if (!currentMenu) return;
-    $('#dishes').replaceChildren(...currentMenu.dishes.map((d) => {
+    $('#dishes').replaceChildren(...currentMenu.dishes.filter(wanted).map((d) => {
       const li = make('li', '', 'card');
+      li.dataset.id = dishId(d);
       li.append(foodMark(d.veg_type), make('strong', d.name),
         make('span', `₹${d.price}`, 'price'), make('span', `★ ${d.rating}`, 'muted'),
         dishControl(d));
@@ -721,6 +740,8 @@
     for (const box of form.querySelectorAll('[name=allergens]'))
       box.checked = me.allergens.includes(box.value);
     noneBoxes.forEach((sync) => sync());
+    for (const box of form.querySelectorAll('[name=likes]')) box.checked = (me.likes || []).includes(box.value);
+    showTypes(me.diet);
     $('#who').textContent = `${me.email}${me.username ? ' · @' + me.username : ''}`;
     $('#hello').textContent = `Hi ${me.name || 'there'}, delivering in ${me.city}`;
     $('#city').textContent = me.city;
@@ -914,12 +935,16 @@
       dishes = all.flatMap((x) => x.value || []);
       if (all.some((x) => x.status === 'rejected')) dishLoad = null; // retry on the next search
       if ($('#search-pop').classList.contains('open')) renderSearch();
+      listRestaurants();
       renderDishHits();
     });
   }
 
+  // Food type chips. They only narrow what is shown; the diet rule stays on the server
+  const types = new Set(); // empty means all
+  const wanted = (d) => !types.size || types.has(d.veg_type);
   const matchDishes = (q) => (dishes || [])
-    .filter(({ d }) => q.length > 1 && d.name.toLowerCase().includes(q))
+    .filter(({ d }) => q.length > 1 && d.name.toLowerCase().includes(q) && wanted(d))
     .sort((a, b) => Number(b.d.rating) - Number(a.d.rating) || a.d.price - b.d.price);
 
   function dishRow({ d, r }) {
@@ -934,7 +959,7 @@
     b.onclick = async () => {
       closePanels();
       await openMenu(r.id);
-      const card = [...$('#dishes').children].find((c) => c.querySelector('strong').textContent === d.name);
+      const card = [...$('#dishes').children].find((c) => c.dataset.id === String(dishId(d)));
       card?.classList.add('found', d.veg_type);
       card?.scrollIntoView({ block: 'center' });
     };
@@ -1113,6 +1138,49 @@
   }
   $('#go-orders').onclick = openOrders;
 
+  // ---------- food type chips, taste tags, search scroll ----------
+  function showTypes(diet) {
+    const allowed = diet === 'nonveg' ? ['veg', 'egg', 'nonveg'] : diet === 'eggetarian' ? ['veg', 'egg'] : [];
+    types.clear();
+    const box = $('#types');
+    box.hidden = !allowed.length; // a veg or Jain user has nothing to choose
+    const paint = () => {
+      for (const b of box.children) b.setAttribute('aria-pressed', b.dataset.type ? types.has(b.dataset.type) : !types.size);
+    };
+    box.replaceChildren(...['', ...allowed].map((t) => {
+      const b = make('button', t ? FOOD[t] : 'All', t);
+      b.type = 'button';
+      b.dataset.type = t;
+      b.onclick = () => {
+        if (!t) types.clear();
+        else if (!types.delete(t)) types.add(t);
+        if (types.size === allowed.length) types.clear();
+        paint();
+        if (types.size) loadDishes();
+        listRestaurants();
+        renderDishHits();
+        if (currentMenu) renderDishes();
+      };
+      return b;
+    }));
+    paint();
+  }
+
+  for (const like of ['Spicy', 'Sweet', 'North Indian', 'South Indian', 'Chinese', 'Biryani', 'Street Food', 'Seafood', 'Healthy', 'Desserts']) {
+    const label = make('label', '', 'like');
+    const input = Object.assign(make('input', ''), { type: 'checkbox', name: 'likes', value: like });
+    label.append(input, make('span', like));
+    $('#likes').append(label);
+  }
+
+  // Bring the results into view as soon as someone types
+  $('#filter').addEventListener('input', () => {
+    const typing = Boolean($('#filter').value.trim());
+    document.body.classList.toggle('searching', typing); // leaves room to scroll
+    const top = $('#categories').getBoundingClientRect().top;
+    if (typing && Math.abs(top - 12) > 20) scrollTo({ top: scrollY + top - 12, behavior: 'smooth' });
+  });
+
   // ---------- wiring ----------
   $('#go-search').onclick = openSearch;
   $('#go-cart').onclick = () => { openPanel('#cart'); refreshCart(); };
@@ -1242,7 +1310,7 @@
     e.preventDefault();
     const data = new FormData(e.target);
     const body = { ...Object.fromEntries(data),
-      allergens: data.getAll('allergens') };
+      allergens: data.getAll('allergens'), likes: data.getAll('likes') };
     try {
       await call('/api/me', body, 'PUT');
       await showUser();

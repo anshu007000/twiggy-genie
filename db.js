@@ -38,6 +38,8 @@ export const setup = () => query(`
   ALTER TABLE users ADD COLUMN IF NOT EXISTS name TEXT;
   ALTER TABLE users ADD COLUMN IF NOT EXISTS phone TEXT UNIQUE;
   ALTER TABLE users ADD COLUMN IF NOT EXISTS username TEXT UNIQUE;
+  -- Tastes the user likes. Only a hint for suggestions, never a safety rule
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS likes TEXT[] NOT NULL DEFAULT '{}';
   ALTER TABLE users ADD COLUMN IF NOT EXISTS verified BOOLEAN NOT NULL DEFAULT false;
   CREATE TABLE IF NOT EXISTS tokens (
     token_hash TEXT PRIMARY KEY,
