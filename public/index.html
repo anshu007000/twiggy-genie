@@ -427,6 +427,7 @@
     <footer>
       <div class="sum"><span>Subtotal</span><strong id="cart-sub"></strong></div>
       <p id="cart-hint" class="muted"></p>
+      <p id="cart-bill" class="muted" hidden></p>
       <button id="checkout" type="button">Checkout</button>
       <button id="cart-clear" type="button" class="linkish">Clear cart</button>
     </footer>
@@ -755,6 +756,7 @@
       li.append(make('span', '', `dot ${type}`), info, make('span', money(l.price * l.qty), 'lt'), stepper(l));
       return li;
     }));
+    $('#cart-bill').hidden = true; // any cart change makes the old bill out of date
     $('#cart-sub').textContent = money(total);
     const hint = $('#cart-hint');
     hint.classList.toggle('over', budget > 0 && total > budget);
@@ -897,7 +899,16 @@
   $('#cart-browse').onclick = () => { closePanels(); browse(); };
   $('#cart-rest').onclick = () => { if (cart.rid) { closePanels(); openMenu(cart.rid); } };
   $('#cart-clear').onclick = () => cartTask(async () => useCart(await call('/api/cart', undefined, 'DELETE')));
-  $('#checkout').onclick = () => toast("Checkout isn't connected yet. Your cart is saved.");
+  $('#checkout').onclick = () => cartTask(async () => {
+    useCart(await call('/api/cart'));
+    const bill = await call('/api/orders/preview', {});
+    const until = new Date(bill.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const line = $('#cart-bill');
+    line.textContent = `Bill ${money(bill.total)}, deliver to ${bill.address || bill.city}. Confirmed price held until ${until}.`
+      + (bill.needsExtraConfirmation ? ' This is a large order, so we will ask you twice.' : '')
+      + ' Placing the order comes next.';
+    line.hidden = false;
+  });
   $('#avatar-btn').onclick = () => { const willOpen = $('#acct-pop').hidden; closePanels(); setAcct(willOpen); };
   document.addEventListener('click', (e) => { if (!e.target.closest('.account')) setAcct(false); });
   $('#go-profile').onclick = $('#go-profile-m').onclick = () => { setAcct(false); say(''); tab('profile'); scrollTo(0, 0); };

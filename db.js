@@ -65,4 +65,11 @@ export const setup = () => query(`
     quantity INTEGER NOT NULL CHECK (quantity BETWEEN 1 AND 20),
     PRIMARY KEY (user_id, dish_id)
   );
+  -- A bill the user has seen. place_order will only accept one that is still valid
+  CREATE TABLE IF NOT EXISTS previews (
+    id TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+    snapshot JSONB NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL
+  );
 `);
