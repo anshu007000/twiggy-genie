@@ -1,6 +1,7 @@
 import express from 'express';
 import { searchDishes, restaurantsIn, menuFor } from './search.js';
 import { setup } from './db.js';
+import { viewCart, addItem, setQuantity, removeItem, clearCart, CartError } from './cart.js';
 import { auth, requireUser, createDemoUser } from './auth.js';
 
 const app = express();
@@ -23,8 +24,19 @@ app.get('/api/restaurants/:id/menu', requireUser, (req, res) => {
   res.json(menu);
 });
 
+// Cart. The user comes from the token, so nobody can reach another person's cart
+app.get('/api/cart', requireUser, async (req, res) => res.json(await viewCart(req.user)));
+app.post('/api/cart/items', requireUser, async (req, res) => res.json(await addItem(req.user, req.body)));
+app.patch('/api/cart/items/:dishId', requireUser, async (req, res) =>
+  res.json(await setQuantity(req.user, req.params.dishId, req.body?.quantity)));
+app.delete('/api/cart/items/:dishId', requireUser, async (req, res) =>
+  res.json(await removeItem(req.user, req.params.dishId)));
+app.delete('/api/cart', requireUser, async (req, res) => res.json(await clearCart(req.user)));
+
 // If anything breaks, log it and send a short message
 app.use((err, req, res, next) => {
+  if (err instanceof CartError)
+    return res.status(err.status).json({ error: err.message, code: err.code });
   console.error(err.message);
   res.status(500).json({ error: 'Something went wrong, please try again' });
 });

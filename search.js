@@ -14,6 +14,12 @@ const dietRules = {
   nonveg: () => true,
 };
 
+// One safety check for everything. Anything unknown or missing means "no"
+export function isSafe(dish, { diet, allergens }) {
+  return Object.hasOwn(dietRules, diet) && Array.isArray(allergens) && Array.isArray(dish.allergens)
+    && dietRules[diet](dish) && !dish.allergens.some((a) => allergens.includes(a));
+}
+
 export function searchDishes({ city, diet, allergens = [], maxPrice = Infinity }) {
   const allowed = dietRules[diet];
   if (!allowed) return []; // unknown diet: show nothing, to be safe

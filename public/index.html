@@ -507,7 +507,7 @@
       body: body && JSON.stringify(body),
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error);
+    if (!res.ok) throw Object.assign(new Error(data.error), { code: data.code });
     return data;
   }
 
@@ -640,10 +640,7 @@
     $('#nav-first').textContent = label.trim().split(/\s+/)[0];
     $('#pop-name').textContent = me.name || me.username || 'Your account';
     $('#pop-email').textContent = me.email || '';
-    cartKey = `twiggy-cart:${me.email || me.username || 'guest'}`;
-    cart = loadCart();
-    budget = Number(me.budget) || 0;
-    renderCart();
+    await refreshCart();
     dishes = dishLoad = null;
     listCategories();
     listRestaurants();
@@ -665,18 +662,28 @@
   const money = (n) => `\u20b9${Number(n).toLocaleString('en-IN')}`;
   const dishId = (d) => String(d.id ?? d.name);
   const emptyCart = () => ({ rid: null, rname: '', lines: [] });
-  let cartKey = 'twiggy-cart';
   let budget = 0;
+  // The real cart lives on the server. This is only the copy shown on screen
+  let cart = emptyCart();
 
-  function loadCart() {
-    try {
-      const saved = JSON.parse(localStorage.getItem(cartKey));
-      if (saved && Array.isArray(saved.lines)) return saved;
-    } catch { /* no saved cart */ }
-    return emptyCart();
+  function useCart(data) {
+    budget = data.budget;
+    cart = data.restaurant ? {
+      rid: data.restaurant.id, rname: data.restaurant.name,
+      lines: data.items.map((i) => ({ id: i.dishId, name: i.name, price: i.price, veg: i.veg_type,
+        qty: i.quantity, problem: i.problem })),
+    } : emptyCart();
+    renderCart();
+    if (currentMenu && !$('#menu').hidden) renderDishes();
   }
-  let cart = loadCart();
-  const saveCart = () => { try { localStorage.setItem(cartKey, JSON.stringify(cart)); } catch { /* private mode */ } };
+
+  // One cart request at a time, so fast clicks are applied in order
+  let cartQueue = Promise.resolve();
+  const cartTask = (work) => {
+    cartQueue = cartQueue.then(work).catch((err) => toast(err.message));
+    return cartQueue;
+  };
+  const refreshCart = () => cartTask(async () => useCart(await call('/api/cart')));
 
   function stepper(line) {
     const box = make('div', '', 'stepper');
@@ -703,36 +710,30 @@
 
   function addDish(d) {
     const m = currentMenu;
-    if (cart.lines.length && cart.rid !== m.id) {
-      if (!confirm(`Your cart has items from ${cart.rname}. Clear it and start a new cart from ${m.name}?`)) return;
-      cart = emptyCart();
-    }
-    cart.rid = m.id;
-    cart.rname = m.name;
-    const id = dishId(d);
-    const line = cart.lines.find((l) => l.id === id);
-    if (line) line.qty += 1;
-    else cart.lines.push({ id, name: d.name, price: Number(d.price) || 0, veg: d.veg_type, qty: 1 });
-    syncCart();
-    const badge = $('#cart-count');
-    badge.classList.remove('bump');
-    void badge.offsetWidth;
-    badge.classList.add('bump');
+    cartTask(async () => {
+      const item = { restaurantId: m.id, dishId: dishId(d), quantity: 1 };
+      try {
+        useCart(await call('/api/cart/items', item));
+      } catch (err) {
+        if (err.code !== 'DIFFERENT_RESTAURANT') throw err;
+        if (!confirm(`${err.message}. Clear it and start a new cart from ${m.name}?`)) return;
+        useCart(await call('/api/cart/items', { ...item, replace: true }));
+      }
+      const badge = $('#cart-count');
+      badge.classList.remove('bump');
+      void badge.offsetWidth;
+      badge.classList.add('bump');
+    });
   }
 
   function change(id, delta) {
-    const line = cart.lines.find((l) => l.id === id);
-    if (!line) return;
-    line.qty += delta;
-    if (line.qty <= 0) cart.lines = cart.lines.filter((l) => l !== line);
-    if (!cart.lines.length) cart = emptyCart();
-    syncCart();
-  }
-
-  function syncCart() {
-    saveCart();
-    renderCart();
-    if (currentMenu && !$('#menu').hidden) renderDishes();
+    cartTask(async () => {
+      const line = cart.lines.find((l) => l.id === id);
+      if (!line) return;
+      const qty = line.qty + delta;
+      const url = `/api/cart/items/${encodeURIComponent(id)}`;
+      useCart(await (qty < 1 ? call(url, undefined, 'DELETE') : call(url, { quantity: qty }, 'PATCH')));
+    });
   }
 
   function renderCart() {
@@ -749,7 +750,7 @@
     $('#cart-lines').replaceChildren(...cart.lines.map((l) => {
       const li = make('li', '');
       const info = make('span', l.name, 'nm');
-      info.append(make('small', `${money(l.price)} each`));
+      info.append(make('small', l.problem || `${money(l.price)} each`));
       const type = l.veg === 'veg' ? 'veg' : l.veg === 'egg' ? 'egg' : '';
       li.append(make('span', '', `dot ${type}`), info, make('span', money(l.price * l.qty), 'lt'), stepper(l));
       return li;
@@ -891,11 +892,11 @@
 
   // ---------- wiring ----------
   $('#go-search').onclick = openSearch;
-  $('#go-cart').onclick = () => openPanel('#cart');
+  $('#go-cart').onclick = () => { openPanel('#cart'); refreshCart(); };
   $('#cart-close').onclick = $('#scrim').onclick = closePanels;
   $('#cart-browse').onclick = () => { closePanels(); browse(); };
   $('#cart-rest').onclick = () => { if (cart.rid) { closePanels(); openMenu(cart.rid); } };
-  $('#cart-clear').onclick = () => { cart = emptyCart(); syncCart(); };
+  $('#cart-clear').onclick = () => cartTask(async () => useCart(await call('/api/cart', undefined, 'DELETE')));
   $('#checkout').onclick = () => toast("Checkout isn't connected yet. Your cart is saved.");
   $('#avatar-btn').onclick = () => { const willOpen = $('#acct-pop').hidden; closePanels(); setAcct(willOpen); };
   document.addEventListener('click', (e) => { if (!e.target.closest('.account')) setAcct(false); });

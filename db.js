@@ -3,6 +3,25 @@ import pg from 'pg';
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 
 export const query = (sql, params) => pool.query(sql, params);
+export const close = () => pool.end();
+
+// All steps succeed together or none do. The lock makes one user's
+// cart changes wait in line, so two fast clicks cannot mix restaurants
+export async function transaction(userId, work) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock($1)', [userId]);
+    const result = await work(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (e) {
+    await client.query('ROLLBACK');
+    throw e;
+  } finally {
+    client.release();
+  }
+}
 
 // Creates or upgrades the tables when the app starts
 export const setup = () => query(`
@@ -33,4 +52,17 @@ export const setup = () => query(`
     expires_at TIMESTAMPTZ NOT NULL
   );
   ALTER TABLE codes ADD COLUMN IF NOT EXISTS purpose TEXT NOT NULL DEFAULT 'login';
+  -- One cart per user, so a cart can only ever hold one restaurant
+  CREATE TABLE IF NOT EXISTS carts (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    restaurant_id TEXT NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  );
+  -- No price here: it is always read from the dataset on the server
+  CREATE TABLE IF NOT EXISTS cart_items (
+    user_id INTEGER NOT NULL REFERENCES carts(user_id) ON DELETE CASCADE,
+    dish_id TEXT NOT NULL,
+    quantity INTEGER NOT NULL CHECK (quantity BETWEEN 1 AND 20),
+    PRIMARY KEY (user_id, dish_id)
+  );
 `);
