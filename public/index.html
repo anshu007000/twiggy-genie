@@ -2,30 +2,346 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Twiggy Genie</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;800&display=swap">
 <style>
+  :root { color-scheme: dark; --pink: #f0316b; --bg: #26112f; --panel: #3a1c45; --line: #6d3d72; --muted: #e0cbe3; }
   * { box-sizing: border-box; }
-  body { font-family: system-ui, sans-serif; background: #fff7ed; color: #1c1917; margin: 0; padding: 1rem; }
-  main { max-width: 28rem; margin: 2rem auto; background: white; padding: 1.5rem;
-    border-radius: 1rem; box-shadow: 0 4px 20px #0001; }
-  h1 { color: #c2410c; margin-top: 0; }
-  input, select, button { font: inherit; padding: .6rem; border-radius: .5rem; }
-  input, select { border: 1px solid #a8a29e; margin: .3rem 0; }
+  [hidden], #status:empty { display: none !important; }
+  body { font-family: Poppins, system-ui, sans-serif; margin: 0; background: var(--bg); color: #fff; }
+  input, select, button { font: inherit; padding: .7rem 1.1rem; border-radius: 2rem; }
+  input, select { border: 1px solid var(--line); background: var(--panel); color: #fff; margin: .3rem 0; }
   input:not([type=checkbox]), select, button { display: block; width: 100%; }
-  button { background: #c2410c; color: white; border: 0; margin: .5rem 0; cursor: pointer; }
-  button:disabled { opacity: .6; }
+  button, .btn { background: var(--pink); color: #fff; border: 1px solid var(--pink); margin: .5rem 0; cursor: pointer; }
+  .btn { display: block; text-align: center; text-decoration: none; padding: .8rem; border-radius: 2rem; font-weight: 600; }
+  .ghost { background: #26112fcc; border-color: #fff8; }
+  a { color: #ff6b97; }
+  fieldset { border: 1px solid var(--line); border-radius: 1rem; }
   fieldset label { display: inline-block; margin-right: .7rem; }
-  #status { color: #9a3412; }
   ul { list-style: none; padding: 0; }
-  .card { text-align: left; background: white; color: inherit; border: 1px solid #e7e5e4; padding: .8rem; }
-  li.card { border-radius: .5rem; margin: .5rem 0; }
-  .closed { opacity: .5; }
-  nav { display: flex; gap: .5rem; position: sticky; bottom: 0; background: white; }
+  h1 { color: var(--pink); font-style: italic; font-weight: 800; }
+  #status { background: #3a1524; padding: .7rem 1rem; border-radius: 1rem; }
+
+  /* logged out: art fills the screen, right side holds the buttons or a frosted form */
+  body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: url(img/welcome.jpg) left bottom / cover; }
+  main { margin-left: 52%; min-height: 100vh; padding: 3rem max(2rem, 6vw); display: flex; flex-direction: column; justify-content: center;
+    background: #26112f99; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+  main > * { width: 100%; max-width: 26rem; margin-inline: auto; flex: none; }
+  main a { color: #ffc2d6; }
+  main a.btn { color: #fff; }
+  body:has(#welcome:not([hidden])) main { background: none; backdrop-filter: none; -webkit-backdrop-filter: none; justify-content: flex-start; padding-top: 16vh; }
+  body:has(#welcome:not([hidden])) h1 { color: #fff; font-size: clamp(2.4rem, 4.5vw, 4.5rem); text-align: center; margin-block: 0; text-shadow: 0 .2rem 1.2rem #26112f; }
+  #welcome { text-align: center; text-shadow: 0 0 .8rem #26112f; }
+
+  /* logged in */
+  body:has(section:not([hidden]))::before { display: none; }
+  body:has(section:not([hidden])) main { display: block; margin: 0 auto; max-width: 90rem; padding: 0 1.5rem 3rem; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  body:has(section:not([hidden])) main > * { max-width: none; }
+  body:has(section:not([hidden])) main > #profile { max-width: 32rem; }
+  body:has(section:not([hidden])) main a { color: #ff8fb1; }
+  body:has(section:not([hidden])) h1 { display: none; }
+  nav { display: flex; align-items: center; gap: .6rem; padding: .8rem 0; }
+  nav strong { color: var(--pink); font: italic 800 1.6rem Poppins, sans-serif; margin-right: auto; }
+  nav button { width: auto; margin: 0; background: none; border-color: transparent; }
+  nav button[aria-current] { background: #f0316b33; border-color: var(--pink); }
+  #avatar { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 50%; background: var(--pink); }
+  .hero { min-height: 38rem; border-radius: 1.5rem; padding: 3rem;
+    background: linear-gradient(90deg, #26112fcc 15%, #26112f00 55%), url(img/hero.jpg) center 40% / cover; }
+  .hero h2 { font: italic 800 clamp(2.4rem, 5vw, 4.5rem)/1.1 Poppins, sans-serif; margin: 1rem 0; }
+  .hero em { color: var(--pink); }
+  .hero button { width: 17rem; }
+  .pill { display: inline-block; border: 1px solid var(--line); background: #3a1c45cc; border-radius: 2rem; padding: .4rem 1rem; margin: 0 .3rem .3rem 0; }
+  #filter { max-width: 26rem; margin-top: 1.5rem; }
+  #categories { display: flex; gap: .6rem; overflow-x: auto; background: var(--panel); border-radius: 1.2rem; padding: .7rem; }
+  #categories button { width: auto; flex: none; margin: 0; background: none; border-color: transparent; }
+  #categories button[aria-pressed=true] { background: #f0316b33; border-color: var(--pink); }
+  #restaurants, #dishes { display: grid; gap: 1.2rem; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); }
+  .card { display: flex; flex-direction: column; align-items: flex-start; gap: .4rem; text-align: left; overflow: hidden;
+    background: var(--panel); color: #fff; border: 1px solid var(--line); border-radius: 1.2rem; padding: 1.2rem; margin: 0; }
+  button.card:hover { border-color: var(--pink); box-shadow: 0 0 1.2rem #f0316b66; }
+  #restaurants li { display: flex; }
+  .banner { align-self: stretch; margin: -1.2rem -1.2rem .4rem; padding: 1.4rem; text-align: center; font-size: 4rem;
+    background: radial-gradient(circle, #c22f72, #4a1f55); }
+  .muted { color: var(--muted); font-size: .9rem; }
+  .price { color: #ff6b97; font-size: 1.3rem; font-weight: 600; }
+  .closed { opacity: .45; }
+  .dot { width: .8rem; height: .8rem; border-radius: 50%; background: #ef4444; }
+  .dot.veg { background: #22c55e; }
+  .dot.egg { background: #f59e0b; }
+  #back { width: auto; }
+  #profile { max-width: 32rem; margin: auto; }
+  #genie { min-height: 75vh; border-radius: 1.5rem; padding: 2rem; display: flex; flex-direction: column; justify-content: space-between;
+    background: url(img/genie.jpg) right bottom / cover; }
+  .bubble { display: flex; gap: .8rem; align-items: flex-start; max-width: 32rem; }
+  .bubble img { width: 5rem; height: 5rem; border-radius: 50%; border: 2px solid var(--pink); }
+  .bubble p { margin: 0; background: #3a1c45ee; padding: 1rem; border-radius: 0 1.2rem 1.2rem; }
+  #genie input { max-width: 32rem; }
+
+  body { overflow-x: clip; }
+  body:has(section:not([hidden])) main { max-width: 100rem; }
+  nav { position: relative; z-index: 2; height: 5rem; padding: 0; }
+  .hero { position: relative; margin: -5rem calc(50% - 50vw) 0; min-height: clamp(30rem, 72vh, 46rem); padding: 5.5rem 4vw 4rem;
+    display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
+    background: linear-gradient(0deg, var(--bg), #26112f00 18%), linear-gradient(90deg, var(--bg) 38%, #26112f00 62%), url(img/hero.jpg) right top / auto 100% no-repeat; }
+  .hero h2 { font-size: clamp(2.4rem, min(5vw, 9vh), 5rem); margin: .8rem 0 0; }
+  .hero p { margin: .6rem 0; }
+  .actions { display: flex; flex-wrap: wrap; gap: .8rem; }
+  .hero .actions button { width: 15rem; }
+  .badges { position: absolute; right: 3vw; bottom: 5rem; display: flex; flex-direction: column; align-items: flex-end; }
+  #categories { position: relative; margin-top: -2.5rem; }
+  .row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; }
+  .row #filter { max-width: 22rem; margin: 0; }
+  .back { width: auto; align-self: flex-start; background: none; }
+  #genie { height: calc(100vh - 5rem); margin: 0 calc(50% - 50vw) -3rem; padding: 0; flex-direction: row; justify-content: flex-end;
+    border-radius: 0; background: url(img/genie-bg.jpg) center / cover; }
+  .chat { width: min(34rem, 100%); display: flex; flex-direction: column; gap: 1rem; padding: 1.5rem; background: #26112fbb; backdrop-filter: blur(14px); }
+  .chat input { margin-top: auto; }
+  #signup:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0 .7rem; max-width: 36rem; align-content: center; }
+  #signup > h2, #signup > p, #signup > fieldset, #signup > button { grid-column: 1 / -1; margin-block: .4rem; }
+
+  @media (max-width: 800px) {
+    body::before { inset: 0 0 30vh; background-position: 10% center; }
+    main { margin: 42vh 0 0; min-height: 58vh; padding: 1.5rem 1.2rem 2rem; justify-content: flex-start; border-radius: 1.5rem 1.5rem 0 0; }
+    body:has(#welcome:not([hidden])) main { margin-top: 55vh; min-height: 45vh; padding-top: 1rem; background: linear-gradient(#26112f00, var(--bg) 30%); }
+    body:has(section:not([hidden])) main { padding: 0 .9rem 6rem; }
+    nav { position: fixed; z-index: 2; inset: auto 0 0; justify-content: space-around; background: var(--panel); padding: .6rem; }
+    nav strong, #avatar { display: none; }
+    .hero { min-height: 36rem; margin-top: .9rem; padding: 1.2rem; display: flex; flex-direction: column; justify-content: flex-end;
+      background: linear-gradient(transparent 35%, var(--bg) 80%), url(img/hero.jpg) 70% top / cover; }
+    .hero button { width: 100%; }
+    #genie { background-position: center; height: calc(100vh - 6rem); margin-bottom: 0; }
+    nav { position: fixed; height: auto; padding: .6rem; }
+    .chat { background: none; backdrop-filter: none; padding: 1rem; }
+    .badges { position: static; flex-direction: row; flex-wrap: wrap; }
+    #categories { margin-top: .8rem; }
+    .links, .tools { display: contents; }
+    .account { display: none; }
+    .m-only { display: inline-block; }
+  }
+  :root { --u: min(.0598vw, .1063vh); }
+  body:has(section:not([hidden])) { --bg: #100a10; --panel: #1e141c; --line: #3c2a37; --muted: #b9aab5; }
+  nav svg { width: 1.2em; height: 1.2em; fill: currentColor; vertical-align: -.2em; margin-right: .5em; }
+  nav strong img { display: none; }
+  .badges i { display: none; }
+  .badges b { display: block; }
+  #all { width: auto; background: none; border: 0; color: #ff6b97; }
+  nav button:not([aria-current]):hover { background: #ffffff12; }
+  .hero button svg, .hero .pill > svg { width: 1.15em; height: 1.15em; fill: currentColor; vertical-align: -.2em; margin-right: .55em; flex: none; }
+  .hero .pill > svg.spark { fill: #ff8fb1; }
+  .ic svg { width: 54%; height: 54%; fill: color-mix(in srgb, currentColor 34%, transparent); stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; margin: 0; vertical-align: 0; }
+  .ic svg .stroke { fill: none; }
+  .ic.bolt { color: #ff7aa3; background: radial-gradient(circle at 30% 25%, #f0316b99, #f0316b3d); }
+  .ic.shield { color: #6ff0a0; background: radial-gradient(circle at 30% 25%, #22c55e88, #22c55e33); }
+  .ic.leaf { color: #9af5b4; background: radial-gradient(circle at 30% 25%, #22c55e88, #22c55e33); }
+  #categories button { display: flex; align-items: center; gap: .65em; white-space: nowrap; }
+  #categories i { display: grid; place-items: center; flex: none; width: 2.3em; height: 2.3em; border-radius: 50%; color: #ff7aa3;
+    background: radial-gradient(circle at 30% 25%, #f0316b40, #f0316b14); box-shadow: inset 0 0 0 1px #f0316b2e; transition: .2s; }
+  #categories svg { width: 56%; height: 56%; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  #categories button:hover i { background: radial-gradient(circle at 30% 25%, #f0316b66, #f0316b22); }
+  #categories button[aria-pressed=true] i { background: var(--pink); color: #fff; box-shadow: 0 0 .9em #f0316b99; }
+  .banner { display: block; line-height: 0; color: #ff7aa3; }
+  .banner svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 .14em #f0316b99); }
+  .m-only { display: none; }
+  .links, .tools { display: flex; align-items: center; gap: .6rem; }
+  #go-cart { position: relative; }
+  .cart-count { position: absolute; top: -.25rem; right: -.25rem; min-width: 1.4rem; height: 1.4rem; padding: 0 .3rem; border-radius: 1rem; background: var(--pink); color: #fff; font: 600 .72rem/1.4rem Poppins, sans-serif; text-align: center; box-shadow: 0 0 0 .2rem #100a10; }
+  .cart-count.bump { animation: bump .35s; }
+  @keyframes bump { 40% { transform: scale(1.45); } }
+  #categories em { font-style: normal; font-size: .78em; min-width: 1.9em; padding: .12em .55em; border-radius: 1em; background: #ffffff14; color: #cdbdc8; text-align: center; transition: .2s; }
+  #categories button[aria-pressed=true] em { background: #ffffff26; color: #fff; }
+  .row h3 small { font-size: .42em; font-weight: 400; color: var(--muted); margin-left: .8em; vertical-align: middle; }
+  /* add to cart controls */
+  #dishes .card > :last-child { margin-top: auto; }
+  .add { align-self: stretch; margin: .5rem 0 0; padding: .5rem; font-weight: 600; background: #f0316b1a; border-color: var(--pink); color: #ff9dbb; transition: .2s; }
+  .add:hover { background: var(--pink); color: #fff; box-shadow: 0 0 1.2rem #f0316b66; }
+  .stepper { display: flex; align-items: center; justify-content: space-between; align-self: stretch; margin-top: .5rem; border: 1px solid var(--pink); border-radius: 2rem; background: #f0316b1f; overflow: hidden; }
+  .stepper button { width: 2.8rem; margin: 0; padding: .35rem 0; border: 0; background: none; font-size: 1.25rem; line-height: 1.2; }
+  .stepper button:hover { background: #f0316b55; }
+  .stepper span { font-weight: 600; }
+  /* overlays */
+  #scrim { position: fixed; inset: 0; z-index: 40; background: #000000a6; backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); opacity: 0; visibility: hidden; transition: .25s; }
+  #scrim.on { opacity: 1; visibility: visible; }
+  #search-pop { position: fixed; z-index: 60; left: 50%; top: 13vh; width: min(42rem, 92vw); border-radius: 1.5rem; border: 1px solid #ffffff2b; overflow: hidden;
+    background: linear-gradient(160deg, #2c1c29f7, #150d14fa); box-shadow: 0 2rem 5rem #000b, inset 0 1px 0 #ffffff1f;
+    opacity: 0; visibility: hidden; transform: translate(-50%, -1rem); transition: .2s; }
+  #search-pop.open { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
+  #search-pop .bar { display: flex; align-items: center; gap: .8rem; padding: .3rem 1.3rem; border-bottom: 1px solid #ffffff1a; }
+  #search-pop .bar svg { width: 1.3rem; height: 1.3rem; flex: none; fill: #ff8fb1; }
+  #search-pop input { border: 0; background: none; margin: 0; padding: 1rem .2rem; font-size: 1.1rem; outline: none; }
+  #search-pop kbd { font: 600 .7rem Poppins, sans-serif; padding: .2rem .5rem; border-radius: .4rem; background: #ffffff14; color: var(--muted); }
+  #q-results { max-height: 52vh; overflow: auto; margin: 0; padding: .5rem; }
+  .hits .label { padding: .5rem .9rem .3rem; font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+  .hits .none { padding: 1.4rem .9rem; color: var(--muted); }
+  .hits button { display: flex; align-items: center; gap: 1rem; margin: 0; padding: .65rem .9rem; border: 1px solid transparent; border-radius: 1rem; background: none; text-align: left; }
+  .hits button:hover, .hits button[aria-selected=true] { background: #f0316b1f; border-color: #f0316b66; }
+  .sr-ic { display: grid; place-items: center; flex: none; width: 2.7rem; height: 2.7rem; border-radius: 50%; color: #ff7aa3; background: radial-gradient(circle at 30% 25%, #f0316b40, #f0316b14); box-shadow: inset 0 0 0 1px #f0316b2e; }
+  .sr-ic svg { width: 56%; height: 56%; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .sr-t { flex: 1; min-width: 0; }
+  .sr-t strong, .sr-t small { display: block; }
+  .sr-t small { color: var(--muted); }
+  .sr-r { color: #b7f58a; font-weight: 600; }
+  #cart { position: fixed; z-index: 50; top: 0; right: 0; bottom: 0; width: min(28rem, 100vw); display: flex; flex-direction: column;
+    background: linear-gradient(180deg, #2a1b28, #150d14); border-left: 1px solid #ffffff22; box-shadow: -1.5rem 0 4rem #000b;
+    transform: translateX(105%); visibility: hidden; transition: transform .3s, visibility .3s; }
+  #cart.open { transform: none; visibility: visible; }
+  #cart header { display: flex; justify-content: space-between; align-items: flex-start; padding: 1.4rem 1.5rem 1rem; border-bottom: 1px solid #ffffff1a; }
+  #cart h2 { margin: 0; font-size: 1.4rem; }
+  #cart-rest { display: block; width: auto; margin: .2rem 0 0; padding: 0; background: none; border: 0; color: #ff8fb1; font-size: .9rem; text-align: left; }
+  #cart-rest:empty { display: none; }
+  #cart-close { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; padding: 0; margin: 0; border-radius: 50%; background: #ffffff14; border: 0; font-size: 1.5rem; line-height: 1; }
+  #cart-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3rem; padding: 2rem; text-align: center; }
+  #cart-empty svg { width: 4rem; height: 4rem; fill: #f0316b55; margin-bottom: .6rem; }
+  #cart-empty p { margin: 0; font-size: 1.15rem; font-weight: 600; }
+  #cart-empty button { width: auto; margin-top: 1rem; padding: .7rem 1.6rem; }
+  #cart-lines { flex: 1; overflow: auto; margin: 0; padding: .4rem 1.5rem; }
+  #cart-lines li { display: grid; grid-template-columns: auto 1fr auto; gap: .35rem .8rem; align-items: center; padding: .95rem 0; border-bottom: 1px dashed #ffffff1c; }
+  #cart-lines .nm { font-weight: 600; }
+  #cart-lines .nm small { display: block; font-weight: 400; color: var(--muted); }
+  #cart-lines .lt { font-weight: 600; color: #ff8fb1; }
+  #cart-lines .stepper { grid-column: 2 / 4; justify-self: start; width: 8.5rem; margin: 0; }
+  #cart footer { padding: 1.2rem 1.5rem 1.5rem; border-top: 1px solid #ffffff1a; background: #00000033; }
+  #cart .sum { display: flex; justify-content: space-between; align-items: baseline; font-size: 1.1rem; }
+  #cart .sum strong { font-size: 1.5rem; }
+  #cart-hint { margin: .2rem 0 .8rem; }
+  #cart-hint.over { color: #fbbf24; }
+  #checkout { margin: .4rem 0; padding: .9rem; font-weight: 600; font-size: 1.05rem; box-shadow: 0 0 1.6rem #f0316b55; }
+  .linkish { width: auto; margin: .2rem auto 0; padding: .3rem; background: none; border: 0; color: var(--muted); font-size: .9rem; text-decoration: underline; }
+  #cart footer .linkish { display: block; }
+  #toast { position: fixed; left: 50%; bottom: 2rem; z-index: 70; transform: translate(-50%, 1rem); padding: .8rem 1.4rem; border-radius: 2rem; background: #2a1a27f5; border: 1px solid #f0316b77; box-shadow: 0 1rem 3rem #000a; opacity: 0; pointer-events: none; transition: .25s; }
+  #toast.on { opacity: 1; transform: translate(-50%, 0); }
+  @media (min-width: 801px) {
+    body:has(section:not([hidden])) main { max-width: none; padding: 0 calc(52 * var(--u)) 3rem; }
+    nav { height: calc(100 * var(--u)); margin: 0 calc(-52 * var(--u)); padding: 0 calc(60 * var(--u)); gap: calc(14 * var(--u)); background: none; font-size: calc(17 * var(--u)); }
+    nav { display: grid; grid-template-columns: 1fr auto 1fr; }
+    nav strong { display: flex; align-items: center; gap: calc(14 * var(--u)); margin: 0; color: #fff; font-size: calc(40 * var(--u)); line-height: 1; }
+    nav strong img { display: block; width: calc(86 * var(--u)); }
+    nav strong small { display: block; font: 400 calc(15 * var(--u)) Poppins, sans-serif; margin-top: .3em; }
+    nav button { padding: calc(12 * var(--u)) calc(22 * var(--u)); }
+    .links { gap: calc(14 * var(--u)); justify-self: center; }
+    .tools { gap: calc(10 * var(--u)); justify-self: end; }
+    nav .icon-btn { display: grid; place-items: center; width: calc(52 * var(--u)); height: calc(52 * var(--u)); padding: 0; border-radius: 50%; background: #ffffff0f; border-color: #ffffff1f; transition: .2s; }
+    nav .icon-btn:hover { background: #ffffff24; }
+    nav .icon-btn svg { width: 1.5em; height: 1.5em; margin: 0; }
+    .cart-count { top: calc(-5 * var(--u)); right: calc(-5 * var(--u)); }
+    .account { position: relative; margin-left: calc(8 * var(--u)); padding-left: calc(20 * var(--u)); border-left: 1px solid #ffffff2b; }
+    nav #avatar-btn { display: flex; align-items: center; gap: calc(10 * var(--u)); padding: calc(5 * var(--u)) calc(16 * var(--u)) calc(5 * var(--u)) calc(5 * var(--u)); border-radius: calc(40 * var(--u)); background: #ffffff0f; border-color: #ffffff1f; transition: .2s; }
+    nav #avatar-btn:hover { background: #ffffff1f; }
+    nav #avatar-btn .first { max-width: calc(130 * var(--u)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+    nav #avatar-btn svg.chev { width: 1.1em; height: 1.1em; margin: 0; transition: transform .2s; }
+    nav #avatar-btn[aria-expanded=true] svg.chev { transform: rotate(180deg); }
+    #avatar { width: calc(44 * var(--u)); height: calc(44 * var(--u)); font-weight: 600; }
+    #acct-pop { position: absolute; right: 0; top: calc(100% + .9em); width: 19em; padding: .6em; border-radius: 1.3em; border: 1px solid #ffffff2b;
+      background: linear-gradient(160deg, #2c1c29, #171018); box-shadow: 0 1.2em 3em #000b, inset 0 1px 0 #ffffff1f; z-index: 5; }
+    #acct-pop .head { display: flex; align-items: center; gap: .9em; padding: .7em .7em 1em; margin-bottom: .4em; border-bottom: 1px solid #ffffff1a; }
+    #acct-pop .av { display: grid; place-items: center; flex: none; width: 2.8em; height: 2.8em; border-radius: 50%; background: var(--pink); font-weight: 600; font-size: 1.1em; }
+    #acct-pop .who { min-width: 0; }
+    #acct-pop .nm, #acct-pop .em { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #acct-pop .nm { font-weight: 600; }
+    #acct-pop .em { font-size: .85em; color: var(--muted); }
+    nav #acct-pop button { display: flex; align-items: center; gap: .8em; width: 100%; padding: .8em .9em; border: 0; border-radius: .9em; background: none; text-align: left; color: #f3e6ee; }
+    nav #acct-pop button:hover { background: #ffffff14; }
+    nav #acct-pop button.danger { color: #ff8fa8; }
+    nav #acct-pop svg { margin: 0; }
+    .hero { height: calc(638 * var(--u)); min-height: 0; margin-top: calc(-100 * var(--u)); border-radius: 0; justify-content: flex-start; padding: calc(152 * var(--u)) calc(60 * var(--u)) 0;
+      background:
+        linear-gradient(180deg, #100a10cc, #100a1000 22%),
+        linear-gradient(0deg, var(--bg), #100a1000 13%),
+        linear-gradient(90deg, var(--bg) 24%, #100a1000 58%),
+        url(img/hero.jpg) right calc(-40 * var(--u)) top calc(-180 * var(--u)) / calc(1840 * var(--u)) auto no-repeat, var(--bg); }
+    .hero > .pill { font-size: calc(18 * var(--u)); padding: calc(10 * var(--u)) calc(22 * var(--u)); margin: 0; }
+    .hero > .pill::after { content: "●"; color: var(--pink); margin-left: 1.2em; }
+    .hero h2 { font-size: calc(96 * var(--u)); line-height: .95; margin: calc(20 * var(--u)) 0 0; }
+    .hero em { position: relative; }
+    .hero em::after { content: ""; position: absolute; left: 0; right: 0; bottom: -.14em; height: .14em; border-top: .055em solid var(--pink); border-radius: 50%; transform: rotate(-2deg); }
+    .hero p { color: var(--muted); font-size: calc(23 * var(--u)); margin: calc(30 * var(--u)) 0 calc(20 * var(--u)); }
+    .actions { gap: calc(22 * var(--u)); }
+    .hero .actions button { width: auto; min-width: calc(250 * var(--u)); margin: 0; font-size: calc(18 * var(--u)); padding: calc(20 * var(--u)) calc(30 * var(--u)); }
+    .actions button::after { content: " ›"; margin-left: .6em; }
+    .badges { position: static; }
+    .badges > .pill { position: absolute; display: flex; align-items: center; gap: calc(16 * var(--u)); min-width: calc(214 * var(--u)); margin: 0; padding: calc(14 * var(--u)) calc(26 * var(--u)) calc(14 * var(--u)) calc(16 * var(--u)); border-radius: calc(22 * var(--u));
+      border: 1px solid #ffffff2b; background: linear-gradient(135deg, #3a2436cc, #1c121ad9); backdrop-filter: blur(14px) saturate(1.3); -webkit-backdrop-filter: blur(14px) saturate(1.3);
+      box-shadow: 0 calc(12 * var(--u)) calc(32 * var(--u)) #0009, inset 0 1px 0 #ffffff26; color: var(--muted); font-size: calc(16 * var(--u)); line-height: 1.35; }
+    .badges b { color: #fff; font-weight: 600; font-size: calc(18 * var(--u)); }
+    .badges i.ic { display: grid; place-items: center; flex: none; width: calc(50 * var(--u)); height: calc(50 * var(--u)); border-radius: 50%; font-style: normal; box-shadow: inset 0 0 0 1px #ffffff1f; }
+    .badges > :nth-child(1) { right: calc(56 * var(--u)); top: calc(170 * var(--u)); }
+    .badges > :nth-child(2) { right: calc(765 * var(--u)); top: calc(432 * var(--u)); }
+    .badges > :nth-child(3) { right: calc(56 * var(--u)); top: calc(456 * var(--u)); }
+    #categories { margin: 0; justify-content: space-between; gap: calc(10 * var(--u)); border: 1px solid #ffffff1f; border-radius: calc(26 * var(--u)); padding: calc(12 * var(--u)) calc(14 * var(--u));
+      background: linear-gradient(180deg, #2a1a27d9, #1a1118e6); box-shadow: inset 0 1px 0 #ffffff14, 0 calc(10 * var(--u)) calc(30 * var(--u)) #0006; scrollbar-width: none; }
+    #categories::-webkit-scrollbar { display: none; }
+    #categories button { font-size: calc(17 * var(--u)); font-weight: 600; color: #f3e6ee; padding: calc(8 * var(--u)) calc(24 * var(--u)) calc(8 * var(--u)) calc(9 * var(--u)); border-radius: calc(40 * var(--u)); transition: .2s; }
+    #categories button:hover { background: #ffffff0d; }
+    #categories button[aria-pressed=true] { background: linear-gradient(135deg, #f0316b3d, #f0316b1a); border-color: var(--pink); color: #fff; box-shadow: 0 0 calc(22 * var(--u)) #f0316b40; }
+    .banner { font-size: calc(80 * var(--u)); }
+    .row { margin: calc(26 * var(--u)) 0 calc(14 * var(--u)); }
+    .row h3 { font-size: calc(34 * var(--u)); margin: 0 auto 0 0; }
+    .row #filter { max-width: calc(320 * var(--u)); font-size: calc(16 * var(--u)); padding-block: .5em; }
+    #restaurants { grid-template-columns: repeat(4, 1fr); margin: 0; }
+    #restaurants .card { position: relative; }
+    #restaurants .banner { font-size: calc(80 * var(--u)); background: radial-gradient(circle, #5a2038, #1e141c 75%); }
+    #restaurants .card > span:nth-child(3) { position: absolute; top: .8rem; right: .8rem; background: #14210fdd; color: #b7f58a; border-radius: 2rem; padding: .2rem .8rem; }
+    .row h3 small { font-size: .45em; }
+    #genie { height: 100vh; margin-top: calc(-100 * var(--u)); padding: calc(104 * var(--u)) calc(40 * var(--u)) calc(28 * var(--u)) 0;
+      background: linear-gradient(180deg, #100a1088, #100a1000 20%), linear-gradient(0deg, #100a1066, #100a1000 25%), url(img/genie-bg.jpg) center / cover; }
+    .chat { width: min(calc(680 * var(--u)), 100%); padding: calc(26 * var(--u)); border-radius: calc(28 * var(--u)); border: 1px solid #ffffff2e;
+      background: linear-gradient(160deg, #2a1730b3, #150c1acc); backdrop-filter: blur(20px) saturate(1.25); -webkit-backdrop-filter: blur(20px) saturate(1.25);
+      box-shadow: 0 calc(20 * var(--u)) calc(60 * var(--u)) #0007, inset 0 1px 0 #ffffff26; }
+  }
+  .hits { list-style: none; }
+  #dish-hits { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr)); gap: .5rem; padding: 0; margin: 0 0 1.5rem; }
+  #dish-hits .label, #dish-hits .none { grid-column: 1 / -1; }
+  #dish-hits button { width: 100%; height: 100%; color: inherit; border-color: #ffffff1f; }
+  .sr-r { text-align: right; flex: none; }
+  .sr-r small { display: block; font-weight: 400; }
+  .card.found { outline: 2px solid var(--pink); }
+  @media (min-width: 801px) {
+    nav .tools { position: relative; right: calc(170 * var(--u)); }
+    /* lighter glass so the art shows through the tags */
+    .badges > .pill { background: #2a122059; border-color: #ff9dbc30; box-shadow: 0 calc(8 * var(--u)) calc(28 * var(--u)) #0004; backdrop-filter: blur(10px) saturate(1.3); -webkit-backdrop-filter: blur(10px) saturate(1.3); min-width: calc(190 * var(--u)); padding-block: calc(11 * var(--u)); }
+    .badges > :nth-child(1) { right: calc(36 * var(--u)); }
+    .badges > :nth-child(2) { right: calc(885 * var(--u)); top: calc(448 * var(--u)); }
+    .badges > :nth-child(3) { right: calc(36 * var(--u)); top: calc(470 * var(--u)); }
+  }
+  @media (min-width: 801px) {
+    .badges > .pill { min-width: 0; gap: calc(11 * var(--u)); padding: calc(9 * var(--u)) calc(16 * var(--u)) calc(9 * var(--u)) calc(10 * var(--u)); border-radius: calc(16 * var(--u)); background: #170a149e; border-color: #ffffff2e; }
+    .badges i.ic { width: calc(40 * var(--u)); height: calc(40 * var(--u)); }
+    .badges b { font-size: calc(16 * var(--u)); }
+    .badges > :nth-child(1) { right: calc(26 * var(--u)); top: calc(178 * var(--u)); }
+    .badges > :nth-child(2) { right: calc(700 * var(--u)); top: calc(424 * var(--u)); }
+    .badges > :nth-child(3) { right: calc(26 * var(--u)); top: calc(486 * var(--u)); }
+  }
+  /* smooth motion */
+  @media (prefers-reduced-motion: no-preference) {
+    #home:not([hidden]), #menu:not([hidden]), #profile:not([hidden]), #genie:not([hidden]) { animation: page-in .45s cubic-bezier(.22, .8, .3, 1); }
+    #restaurants > li, #dishes > li, #dish-hits > li { animation: page-in .35s ease-out; }
+    button { transition: transform .18s ease, background-color .25s, border-color .25s, box-shadow .25s, color .25s; }
+    button:active { transform: scale(.96); }
+    #acct-pop:not([hidden]) { animation: page-in .2s ease-out; }
+  }
+  @keyframes page-in { from { opacity: 0; transform: translateY(10px); } }
+  /* header to the right edge; compact tags placed around the art */
+  @media (min-width: 801px) {
+    nav .tools { right: calc(-24 * var(--u)); }
+    .badges > .pill { min-width: 0; gap: calc(11 * var(--u)); padding: calc(9 * var(--u)) calc(18 * var(--u)) calc(9 * var(--u)) calc(10 * var(--u)); border-radius: calc(18 * var(--u)); }
+    .badges i.ic { width: calc(40 * var(--u)); height: calc(40 * var(--u)); }
+    .badges b { font-size: calc(15 * var(--u)); }
+    .badges b + span, .badges #city { font-size: calc(14 * var(--u)); }
+    .badges > :nth-child(1) { right: calc(24 * var(--u)); top: calc(160 * var(--u)); }
+    .badges > :nth-child(2) { right: calc(625 * var(--u)); top: calc(430 * var(--u)); }
+    .badges > :nth-child(3) { right: calc(24 * var(--u)); top: calc(430 * var(--u)); }
+  }
 </style>
 <main>
 <h1>Twiggy Genie</h1>
 <p id="status" role="status"></p>
 
+<form id="welcome" hidden>
+  <p><strong>Good food. <span style="color:#ff6b97">Good mood.</span></strong></p>
+  <a class="btn" href="#signup">Get started</a>
+  <a class="btn ghost" href="#login">I already have an account</a>
+</form>
+
 <form id="login" hidden>
+  <p><a href="#welcome">← Back</a></p>
   <h2>Log in</h2>
   <input name="identifier" placeholder="Email, phone or username" autocomplete="username" required>
   <input name="password" type="password" placeholder="Password" autocomplete="current-password">
@@ -36,6 +352,7 @@
 
 <form id="signup" hidden>
   <h2>Sign up</h2>
+  <p><a href="#welcome">← Back</a> &nbsp; Have an account? <a href="#login">Log in</a></p>
   <input name="name" placeholder="Full name" required>
   <input name="phone" type="tel" placeholder="10-digit mobile number" required>
   <input name="email" type="email" placeholder="Email (Gmail works)" required>
@@ -52,7 +369,6 @@
   <fieldset><legend>Allergies</legend></fieldset>
   <label>Usual budget ₹ <input name="budget" type="number" min="1" value="500"></label>
   <button>Sign up</button>
-  <p>Have an account? <a href="#login">Log in</a></p>
 </form>
 
 <form id="forgot" hidden>
@@ -80,10 +396,68 @@
 </form>
 
 <section hidden>
+  <nav><strong><img src="img/logo.png" alt=""><span>Twiggy<small>Good Food. Good Mood.</small></span></strong>
+    <div class="links">
+      <button id="go-home" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/></svg>Home</button>
+      <button id="go-genie"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.5 7.500L22 12l-7.500 2.500L12 22l-2.500-7.500L2 12l7.500-2.500z"/></svg>Genie</button>
+      <button id="go-profile-m" class="m-only"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0 2c-5 0-9 3-9 8h18c0-5-4-8-9-8z"/></svg>Profile</button>
+    </div>
+    <div class="tools">
+      <button id="go-search" class="icon-btn" aria-label="Search (press /)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2a8 8 0 1 0 5 14.300l5.300 5.300 1.400-1.400-5.300-5.300A8 8 0 0 0 10 2zm0 2.500a5.500 5.500 0 1 1 0 11 5.500 5.500 0 0 1 0-11z"/></svg></button>
+      <button id="go-cart" class="icon-btn" aria-label="Cart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM1 2v2h2l3.600 7.600-1.350 2.450C4.500 15.400 5.500 17 7 17h12v-2H7.400l1.100-2h7.450c.750 0 1.400-.400 1.750-1.030l3.580-6.490A1 1 0 0 0 20.400 4H5.200l-.940-2z"/></svg><b id="cart-count" class="cart-count" hidden>0</b></button>
+      <div class="account">
+        <button id="avatar-btn" aria-haspopup="menu" aria-expanded="false" aria-label="Account menu"><span id="avatar"></span><span class="first" id="nav-first"></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9.500 12 14.500 17 9.500 15.800 8.300 12 12.100 8.200 8.300z"/></svg></button>
+        <div id="acct-pop" role="menu" hidden>
+          <div class="head"><span class="av" id="pop-av"></span><span class="who"><span class="nm" id="pop-name"></span><span class="em" id="pop-email"></span></span></div>
+          <button id="go-profile" role="menuitem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0 2c-5 0-9 3-9 8h18c0-5-4-8-9-8z"/></svg>My profile</button>
+          <button id="nav-logout" role="menuitem" class="danger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3H4v18h6v-2H6V5h4zm7.500 4.500-1.400 1.400 2.100 2.100H9v2h9.200l-2.100 2.100 1.400 1.400L22 12z"/></svg>Log out</button>
+        </div>
+      </div>
+    </div>
+  </nav>
+  <div id="scrim"></div>
+  <div id="search-pop" role="dialog" aria-label="Search restaurants" inert>
+    <div class="bar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2a8 8 0 1 0 5 14.300l5.300 5.300 1.400-1.400-5.300-5.300A8 8 0 0 0 10 2zm0 2.500a5.500 5.500 0 1 1 0 11 5.500 5.500 0 0 1 0-11z"/></svg><input id="q" placeholder="Search dishes, restaurants or cuisines" autocomplete="off" aria-label="Search restaurants or cuisines"><kbd>Esc</kbd></div>
+    <ul id="q-results" class="hits" role="listbox"></ul>
+  </div>
+  <aside id="cart" aria-label="Your cart" inert>
+    <header><div><h2>Your cart</h2><button id="cart-rest" type="button"></button></div><button id="cart-close" type="button" aria-label="Close cart">&times;</button></header>
+    <div id="cart-empty"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM1 2v2h2l3.600 7.600-1.350 2.450C4.500 15.400 5.500 17 7 17h12v-2H7.400l1.100-2h7.450c.750 0 1.400-.400 1.750-1.030l3.580-6.490A1 1 0 0 0 20.400 4H5.200l-.940-2z"/></svg><p>Your cart is empty</p><span class="muted">Add dishes from any restaurant menu.</span><button id="cart-browse" type="button">Browse restaurants</button></div>
+    <ul id="cart-lines"></ul>
+    <footer>
+      <div class="sum"><span>Subtotal</span><strong id="cart-sub"></strong></div>
+      <p id="cart-hint" class="muted"></p>
+      <button id="checkout" type="button">Checkout</button>
+      <button id="cart-clear" type="button" class="linkish">Clear cart</button>
+    </footer>
+  </aside>
+  <div id="toast" role="status"></div>
   <div id="home">
-    <p id="hello"></p>
-    <input id="filter" placeholder="Search restaurant or cuisine" aria-label="Search">
+    <div class="hero">
+      <span class="pill"><svg class="spark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z"/></svg>India's Smartest AI-Powered Food Delivery</span>
+      <h2>Cravings?<br><em>Just Ask</em> Twiggy!</h2>
+      <p id="hello"></p>
+      <div class="actions">
+        <button class="to-genie"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z"/></svg>Chat with Genie</button>
+        <button id="browse" class="ghost"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2v7a2 2 0 0 0 2 2v11h2V11a2 2 0 0 0 2-2V2h-2v6H9.500V2h-1v6H8V2zM15 2v20h2v-8h3V7c0-3-2-5-5-5z"/></svg>Browse restaurants</button>
+      </div>
+      <div class="badges">
+        <span class="pill"><i class="ic bolt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2.500 4.500 13.500H11l-1 8 8.500-11H12z"/></svg></i><span><b>Delivering in</b><span id="city">your city</span></span></span>
+        <span class="pill"><i class="ic shield"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500 4.500 5.500v6c0 4.800 3.200 8.300 7.500 10 4.300-1.700 7.500-5.200 7.500-10v-6z"/><path class="stroke" d="m8.600 12 2.400 2.400 4.400-4.800"/></svg></i><span><b>Allergy-safe</b>menus</span></span>
+        <span class="pill"><i class="ic leaf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4C11 4 5.500 8.200 5.500 14.800c0 1.600.5 3 1.400 4.200C14 20.500 20 16 20 4z"/><path class="stroke" d="M5 20c2.500-5.500 6-9 11-12"/></svg></i><span><b>Veg • Jain</b>&amp; more</span></span>
+      </div>
+    </div>
+    <div id="categories"></div>
+    <div class="row"><h3>Popular restaurants <small id="count"></small></h3><button id="all">View all →</button><input id="filter" placeholder="Search dish, restaurant or cuisine" aria-label="Search"></div>
+    <ul id="dish-hits" class="hits" hidden></ul>
     <ul id="restaurants"></ul>
+  </div>
+  <div id="genie" hidden>
+    <div class="chat">
+    <button class="back">← Back</button>
+    <div class="bubble"><img src="img/cat.jpg" alt="Genie the cat"><p>Hi! I'm Genie. Chat ordering isn't connected yet. Soon you can ask for “something spicy under ₹300, no peanuts”.</p></div>
+    <input placeholder="Chat is coming soon" disabled>
+    </div>
   </div>
   <div id="menu" hidden>
     <button id="back">← Back</button>
@@ -91,6 +465,7 @@
     <ul id="dishes"></ul>
   </div>
   <form id="profile" hidden>
+    <button type="button" class="back">← Back</button>
     <h2>My profile</h2>
     <p id="who"></p>
     <input name="name" placeholder="Full name" required>
@@ -108,16 +483,15 @@
     <button>Save changes</button>
     <button type="button" id="logout">Log out</button>
   </form>
-  <nav><button id="go-home">Home</button><button id="go-profile">Profile</button></nav>
 </section>
 </main>
 
 <script>
   const $ = (s) => document.querySelector(s);
-  const forms = ['login', 'signup', 'forgot', 'verify', 'reset'];
+  const forms = ['welcome', 'login', 'signup', 'forgot', 'verify', 'reset'];
   const say = (text) => { $('#status').textContent = text; };
   const show = (id) => forms.forEach((f) => { $('#' + f).hidden = f !== id; });
-  const page = () => (['#signup', '#forgot'].includes(location.hash) ? location.hash.slice(1) : 'login');
+  const page = () => (['#login', '#signup', '#forgot'].includes(location.hash) ? location.hash.slice(1) : 'welcome');
   let ticket;
 
   for (const a of ['dairy', 'gluten', 'soy', 'peanut', 'tree_nut', 'egg', 'shellfish'])
@@ -139,17 +513,35 @@
 
   let restaurants = [];
 
-  const tab = (id) => ['home', 'menu', 'profile'].forEach((t) => { $('#' + t).hidden = t !== id; });
+  const tab = (id) => {
+    for (const t of ['home', 'menu', 'profile', 'genie']) $('#' + t).hidden = t !== id;
+    $('#go-home').toggleAttribute('aria-current', id === 'home' || id === 'menu');
+    $('#go-genie').toggleAttribute('aria-current', id === 'genie');
+    $('#avatar-btn').toggleAttribute('aria-current', id === 'profile');
+    $('#go-profile-m').toggleAttribute('aria-current', id === 'profile');
+  };
   const make = (tag, text, className = '') =>
     Object.assign(document.createElement(tag), { textContent: text, className });
 
+  // "North Indian, Desserts" -> ["North Indian", "Desserts"]
+  const cuisinesOf = (r) => [r.cuisines || r.cuisine].flat().flatMap((c) => String(c).split(/\s*[,;|]\s*/))
+    .map((c) => c.trim()).filter(Boolean);
+  let category = 'All';
+
   function listRestaurants() {
-    const words = $('#filter').value.toLowerCase();
+    const words = $('#filter').value.trim().toLowerCase();
     const found = restaurants.filter((r) =>
-      `${r.name} ${r.cuisines || r.cuisine}`.toLowerCase().includes(words));
+      (category === 'All' || cuisinesOf(r).some((c) => c.toLowerCase() === category.toLowerCase())) &&
+      `${r.name} ${cuisinesOf(r).join(' ')}`.toLowerCase().includes(words));
+    $('#count').textContent = found.length === restaurants.length
+      ? `${restaurants.length} restaurants` : `${found.length} of ${restaurants.length}`;
     $('#restaurants').replaceChildren(...found.map((r) => {
-      const card = make('button', `${r.name} · ★ ${r.rating} · ${[r.cuisines || r.cuisine].flat().join(', ')}` +
-        (r.is_open ? '' : ' · Closed'), r.is_open ? 'card' : 'card closed');
+      const card = make('button', '', r.is_open ? 'card' : 'card closed');
+      const banner = make('span', '', 'banner');
+      banner.innerHTML = icon(cuisinesOf(r).join());
+      card.append(banner, make('strong', r.name),
+        make('span', `★ ${r.rating}`), make('span', cuisinesOf(r).join(', '), 'muted'),
+        make('span', r.is_open ? 'Open now' : 'Closed now', 'muted'));
       card.onclick = () => openMenu(r.id);
       const li = make('li', '');
       li.append(card);
@@ -157,12 +549,74 @@
     }));
   }
 
+  // Category tiles come from the cuisines in your city
+  // One consistent line-icon set (24x24, drawn with currentColor) instead of mixed emoji
+  const draw = (body) => `<svg viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
+  const glyphs = {
+    all: '<rect x="4" y="4" width="6.500" height="6.500" rx="1.600"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="1.600"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="1.600"/><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="1.600"/>',
+    pizza: '<path d="M3.500 7C8.500 3.500 15.500 3.500 20.500 7L12 21z"/><path d="M5 9.800c4.500-2.400 9.500-2.400 14 0"/><circle cx="9.800" cy="12" r="1.100"/><circle cx="14.200" cy="11.800" r="1.100"/><circle cx="12" cy="16" r="1"/>',
+    burger: '<path d="M4 11c0-4 3.600-7 8-7s8 3 8 7z"/><path d="M3.500 14h2l1.200 1 1.600-1 1.600 1 1.600-1 1.600 1 1.600-1h4.200"/><path d="M5 17h14v1a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z"/>',
+    curry: '<path d="M3.500 12h17a8.500 8.500 0 0 1-17 0z"/><path d="M8 8.500c0-1.500 1.500-1.500 1.500-3M12 8.500c0-1.500 1.500-1.500 1.500-3M16 8.500c0-1.500 1.500-1.500 1.500-3"/><path d="M9 21h6"/>',
+    chinese: '<path d="M4.500 9h15l-1.700 11.200a1 1 0 0 1-1 .8H7.200a1 1 0 0 1-1-.8z"/><path d="M4 9l2.500-4.500h11L20 9"/><path d="M9 4.500 8 2M15 4.500 16 2M9.500 13.500h5"/>',
+    dosa: '<path d="M12 4 3.500 19h17z"/><path d="M12 4v15"/><circle cx="8.200" cy="16" r=".9"/><circle cx="15.800" cy="16" r=".9"/>',
+    dessert: '<path d="M4 13c0-2 2-3.500 4-3.500h8c2 0 4 1.500 4 3.500z"/><path d="M4 13v7h16v-7"/><path d="M4 16.500h16"/><path d="M12 9.500V7"/><circle cx="12" cy="5.500" r="1.500"/>',
+    drink: '<path d="M6.500 8h11l-1.300 12.200a1 1 0 0 1-1 .8H8.800a1 1 0 0 1-1-.8z"/><path d="M5.500 8h13M13 8l1.500-5H17"/><path d="M7.200 13h9.600"/>',
+    street: '<path d="M3 18a9 9 0 0 1 18 0z"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M7.500 9.500c1-1.200 2.200-1.200 3.200 0M12 7.500c1-1.200 2.200-1.200 3.200 0"/>',
+    biryani: '<path d="M5 11a7 6 0 0 1 14 0"/><path d="M3.500 11h17"/><path d="M5 11c0 5 3 9 7 9s7-4 7-9"/><path d="M12 5V3.500"/>',
+    cafe: '<path d="M5 9h11v6a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M16 10h1.500a2.500 2.500 0 0 1 0 5H16"/><path d="M8.500 3.500c0 1.500 1.500 1.500 1.500 3M12 3.500c0 1.500 1.500 1.500 1.500 3"/>',
+    plate: '<path d="M6 2v7a2 2 0 0 0 2 2v11M10 2v7a2 2 0 0 1-2 2M8 2v9M16 22V2c-2.500 1-3.500 4-3.500 7.500 0 2 1 3 3.500 3"/>',
+  };
+  const icons = [[/chinese|asian/i, 'chinese'], [/pizza|italian/i, 'pizza'], [/burger|fast|american/i, 'burger'],
+    [/biryani/i, 'biryani'], [/street|chaat/i, 'street'], [/south/i, 'dosa'], [/indian|mughlai/i, 'curry'],
+    [/cafe|coffee/i, 'cafe'], [/beverage|drink|juice/i, 'drink'], [/dessert|sweet|bakery|cake/i, 'dessert']];
+
+  const icon = (name) => draw(glyphs[(icons.find(([re]) => re.test(name)) || [, 'plate'])[1]]);
+
+  function listCategories() {
+    category = 'All';
+    const tally = new Map();
+    for (const r of restaurants)
+      for (const [k, c] of new Map(cuisinesOf(r).map((c) => [c.toLowerCase(), c])))
+        tally.set(k, { name: tally.get(k)?.name || c, n: (tally.get(k)?.n || 0) + 1 });
+    const chips = [{ name: 'All', n: restaurants.length }, ...tally.values()].map(({ name, n }) => {
+      const chip = make('button', '');
+      chip.innerHTML = `<i>${name === 'All' ? draw(glyphs.all) : icon(name)}</i><span></span><em></em>`;
+      chip.children[1].textContent = name;
+      chip.children[2].textContent = n;
+      chip.type = 'button';
+      chip.setAttribute('aria-pressed', name === 'All');
+      chip.onclick = () => {
+        category = name;
+        $('#filter').value = '';
+        for (const c of chips) c.setAttribute('aria-pressed', c === chip);
+        listRestaurants();
+        renderDishHits();
+      };
+      return chip;
+    });
+    $('#categories').replaceChildren(...chips);
+  }
+
+  let currentMenu = null;
+
+  function renderDishes() {
+    if (!currentMenu) return;
+    $('#dishes').replaceChildren(...currentMenu.dishes.map((d) => {
+      const li = make('li', '', 'card');
+      const type = d.veg_type === 'veg' ? 'veg' : d.veg_type === 'egg' ? 'egg' : '';
+      li.append(make('span', '', `dot ${type}`), make('strong', d.name),
+        make('span', `₹${d.price}`, 'price'), make('span', `★ ${d.rating} · ${d.veg_type}`, 'muted'),
+        dishControl(d));
+      return li;
+    }));
+  }
+
   async function openMenu(id) {
     try {
       const menu = await call(`/api/restaurants/${id}/menu`);
+      currentMenu = { id, name: menu.name, is_open: menu.is_open, dishes: menu.dishes };
       $('#title').textContent = menu.name + (menu.is_open ? '' : ' (closed now)');
-      $('#dishes').replaceChildren(...menu.dishes.map((d) =>
-        make('li', `${d.name} · ₹${d.price} · ★ ${d.rating} · ${d.veg_type}`, 'card')));
+      renderDishes();
       say(menu.dishes.length ? '' : 'Nothing here matches your diet and allergies.');
       tab('menu');
       scrollTo(0, 0);
@@ -178,15 +632,282 @@
       box.checked = me.allergens.includes(box.value);
     $('#who').textContent = `${me.email}${me.username ? ' · @' + me.username : ''}`;
     $('#hello').textContent = `Hi ${me.name || 'there'}, delivering in ${me.city}`;
-    restaurants = await call('/api/restaurants');
+    $('#city').textContent = me.city;
+    restaurants = [...new Map((await call('/api/restaurants')).map((r) => [r.id, r])).values()];
+    const label = me.name || me.username || me.email || '?';
+    const letter = label.trim()[0].toUpperCase();
+    $('#avatar').textContent = $('#pop-av').textContent = letter;
+    $('#nav-first').textContent = label.trim().split(/\s+/)[0];
+    $('#pop-name').textContent = me.name || me.username || 'Your account';
+    $('#pop-email').textContent = me.email || '';
+    cartKey = `twiggy-cart:${me.email || me.username || 'guest'}`;
+    cart = loadCart();
+    budget = Number(me.budget) || 0;
+    renderCart();
+    dishes = dishLoad = null;
+    listCategories();
     listRestaurants();
+    renderDishHits();
     show(null);
     $('section').hidden = false;
   }
 
-  $('#filter').addEventListener('input', listRestaurants);
+  $('#filter').addEventListener('input', () => { listRestaurants(); renderDishHits(); });
   $('#back').onclick = $('#go-home').onclick = () => { say(''); tab('home'); };
-  $('#go-profile').onclick = () => { say(''); tab('profile'); };
+  document.querySelectorAll('.back').forEach((b) => { b.onclick = $('#go-home').onclick; });
+  $('#go-genie').onclick = $('.to-genie').onclick = () => { say(''); tab('genie'); scrollTo(0, 0); };
+  const browse = () => { $('#go-home').onclick(); $('#categories').scrollIntoView({ behavior: 'smooth' }); };
+  $('#all').onclick = () => $('#categories button').click();
+  $('#browse').onclick = () => $('#categories').scrollIntoView({ behavior: 'smooth' });
+
+
+  // ---------- cart ----------
+  const money = (n) => `\u20b9${Number(n).toLocaleString('en-IN')}`;
+  const dishId = (d) => String(d.id ?? d.name);
+  const emptyCart = () => ({ rid: null, rname: '', lines: [] });
+  let cartKey = 'twiggy-cart';
+  let budget = 0;
+
+  function loadCart() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(cartKey));
+      if (saved && Array.isArray(saved.lines)) return saved;
+    } catch { /* no saved cart */ }
+    return emptyCart();
+  }
+  let cart = loadCart();
+  const saveCart = () => { try { localStorage.setItem(cartKey, JSON.stringify(cart)); } catch { /* private mode */ } };
+
+  function stepper(line) {
+    const box = make('div', '', 'stepper');
+    const minus = make('button', '\u2212');
+    const plus = make('button', '+');
+    minus.type = plus.type = 'button';
+    minus.setAttribute('aria-label', `One less ${line.name}`);
+    plus.setAttribute('aria-label', `One more ${line.name}`);
+    minus.onclick = () => change(line.id, -1);
+    plus.onclick = () => change(line.id, 1);
+    box.append(minus, make('span', String(line.qty)), plus);
+    return box;
+  }
+
+  function dishControl(d) {
+    if (!currentMenu.is_open) return make('span', 'Closed now', 'muted');
+    const line = cart.rid === currentMenu.id && cart.lines.find((l) => l.id === dishId(d));
+    if (line) return stepper(line);
+    const add = make('button', 'Add', 'add');
+    add.type = 'button';
+    add.onclick = () => addDish(d);
+    return add;
+  }
+
+  function addDish(d) {
+    const m = currentMenu;
+    if (cart.lines.length && cart.rid !== m.id) {
+      if (!confirm(`Your cart has items from ${cart.rname}. Clear it and start a new cart from ${m.name}?`)) return;
+      cart = emptyCart();
+    }
+    cart.rid = m.id;
+    cart.rname = m.name;
+    const id = dishId(d);
+    const line = cart.lines.find((l) => l.id === id);
+    if (line) line.qty += 1;
+    else cart.lines.push({ id, name: d.name, price: Number(d.price) || 0, veg: d.veg_type, qty: 1 });
+    syncCart();
+    const badge = $('#cart-count');
+    badge.classList.remove('bump');
+    void badge.offsetWidth;
+    badge.classList.add('bump');
+  }
+
+  function change(id, delta) {
+    const line = cart.lines.find((l) => l.id === id);
+    if (!line) return;
+    line.qty += delta;
+    if (line.qty <= 0) cart.lines = cart.lines.filter((l) => l !== line);
+    if (!cart.lines.length) cart = emptyCart();
+    syncCart();
+  }
+
+  function syncCart() {
+    saveCart();
+    renderCart();
+    if (currentMenu && !$('#menu').hidden) renderDishes();
+  }
+
+  function renderCart() {
+    const count = cart.lines.reduce((n, l) => n + l.qty, 0);
+    const total = cart.lines.reduce((n, l) => n + l.qty * l.price, 0);
+    const badge = $('#cart-count');
+    badge.hidden = !count;
+    badge.textContent = count > 99 ? '99+' : count;
+    $('#go-cart').setAttribute('aria-label', `Cart, ${count} item${count === 1 ? '' : 's'}`);
+    $('#cart-empty').hidden = count > 0;
+    $('#cart-lines').hidden = !count;
+    $('#cart footer').hidden = !count;
+    $('#cart-rest').textContent = count ? `from ${cart.rname} \u2192` : '';
+    $('#cart-lines').replaceChildren(...cart.lines.map((l) => {
+      const li = make('li', '');
+      const info = make('span', l.name, 'nm');
+      info.append(make('small', `${money(l.price)} each`));
+      const type = l.veg === 'veg' ? 'veg' : l.veg === 'egg' ? 'egg' : '';
+      li.append(make('span', '', `dot ${type}`), info, make('span', money(l.price * l.qty), 'lt'), stepper(l));
+      return li;
+    }));
+    $('#cart-sub').textContent = money(total);
+    const hint = $('#cart-hint');
+    hint.classList.toggle('over', budget > 0 && total > budget);
+    hint.textContent = !budget ? 'Delivery fee and taxes are added at checkout.'
+      : total > budget ? `${money(total - budget)} over your usual budget of ${money(budget)}`
+      : `Within your usual budget of ${money(budget)}`;
+  }
+
+  // ---------- toast, panels ----------
+  let toastTimer;
+  function toast(msg) {
+    const t = $('#toast');
+    t.textContent = msg;
+    t.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('on'), 2800);
+  }
+
+  function setAcct(open) {
+    $('#acct-pop').hidden = !open;
+    $('#avatar-btn').setAttribute('aria-expanded', open);
+  }
+  function closePanels() {
+    for (const id of ['#cart', '#search-pop']) { $(id).classList.remove('open'); $(id).inert = true; }
+    $('#scrim').classList.remove('on');
+    setAcct(false);
+  }
+  function openPanel(id) {
+    closePanels();
+    $(id).classList.add('open');
+    $(id).inert = false;
+    $('#scrim').classList.add('on');
+  }
+
+  // ---------- search ----------
+  // Menus load once, on the first search; showUser() clears them when the profile changes
+  let dishes = null;
+  let dishLoad = null;
+
+  function loadDishes() {
+    if (dishLoad) return;
+    const job = dishLoad = Promise.allSettled(restaurants.map(async (r) =>
+      (await call(`/api/restaurants/${r.id}/menu`)).dishes.map((d) => ({ d, r })))).then((all) => {
+      if (job !== dishLoad) return;
+      dishes = all.flatMap((x) => x.value || []);
+      if (all.some((x) => x.status === 'rejected')) dishLoad = null; // retry on the next search
+      if ($('#search-pop').classList.contains('open')) renderSearch();
+      renderDishHits();
+    });
+  }
+
+  const matchDishes = (q) => (dishes || [])
+    .filter(({ d }) => q.length > 1 && d.name.toLowerCase().includes(q))
+    .sort((a, b) => Number(b.d.rating) - Number(a.d.rating) || a.d.price - b.d.price);
+
+  function dishRow({ d, r }) {
+    const li = make('li', '');
+    const b = make('button', '');
+    b.type = 'button';
+    b.innerHTML = `<i class="sr-ic">${icon(d.name)}</i><span class="sr-t"><strong></strong><small></small></span><span class="sr-r"><b></b><small></small></span>`;
+    b.querySelector('strong').textContent = d.name;
+    b.querySelector('.sr-t small').textContent = `${r.name} \u00b7 \u2605 ${r.rating}${r.is_open ? '' : ' \u00b7 Closed now'}`;
+    b.querySelector('.sr-r b').textContent = `\u20b9${d.price}`;
+    b.querySelector('.sr-r small').textContent = `dish \u2605 ${d.rating}`;
+    b.onclick = async () => {
+      closePanels();
+      await openMenu(r.id);
+      const card = [...$('#dishes').children].find((c) => c.querySelector('strong').textContent === d.name);
+      card?.classList.add('found');
+      card?.scrollIntoView({ block: 'center' });
+    };
+    li.append(b);
+    return li;
+  }
+
+  // The search box on the home page
+  function renderDishHits() {
+    const q = $('#filter').value.trim().toLowerCase();
+    if (q.length > 1) loadDishes();
+    const found = matchDishes(q).filter(({ r }) =>
+      category === 'All' || cuisinesOf(r).some((c) => c.toLowerCase() === category.toLowerCase()));
+    $('#dish-hits').hidden = !found.length;
+    $('#dish-hits').replaceChildren(make('li', `Dishes (${found.length})`, 'label'), ...found.map(dishRow));
+  }
+
+  let hit = 0;
+  const setHit = (i) => {
+    const rows = [...document.querySelectorAll('#q-results button')];
+    hit = Math.max(0, Math.min(i, rows.length - 1));
+    rows.forEach((b, n) => b.setAttribute('aria-selected', n === hit));
+    rows[hit]?.scrollIntoView({ block: 'nearest' });
+  };
+
+  function renderSearch() {
+    const q = $('#q').value.trim().toLowerCase();
+    const list = q
+      ? restaurants.filter((r) => `${r.name} ${cuisinesOf(r).join(' ')}`.toLowerCase().includes(q))
+      : [...restaurants].sort((a, b) => Number(b.rating) - Number(a.rating)).slice(0, 6);
+    const rows = list.map((r) => {
+      const li = make('li', '');
+      const b = make('button', '');
+      b.type = 'button';
+      b.setAttribute('role', 'option');
+      b.innerHTML = `<i class="sr-ic">${icon(cuisinesOf(r).join())}</i><span class="sr-t"><strong></strong><small></small></span><span class="sr-r"></span>`;
+      b.querySelector('strong').textContent = r.name;
+      b.querySelector('small').textContent = `${cuisinesOf(r).join(', ')} \u00b7 ${r.is_open ? 'Open now' : 'Closed now'}`;
+      b.querySelector('.sr-r').textContent = `\u2605 ${r.rating}`;
+      b.onclick = () => { closePanels(); openMenu(r.id); };
+      li.append(b);
+      return li;
+    });
+    if (q) loadDishes();
+    const found = matchDishes(q);
+    const dishPart = found.length ? [make('li', `Dishes (${found.length})`, 'label'), ...found.map(dishRow)] : [];
+    const head = !q ? [make('li', 'Popular right now', 'label')] : rows.length ? [make('li', 'Restaurants', 'label')] : [];
+    const none = q && !dishes ? [make('li', 'Searching menus\u2026', 'none')]
+      : q && !rows.length && !found.length ? [make('li', `Nothing matches \u201c${$('#q').value.trim()}\u201d`, 'none')] : [];
+    $('#q-results').replaceChildren(...dishPart, ...head, ...rows, ...none);
+    setHit(0);
+  }
+
+  function openSearch() {
+    openPanel('#search-pop');
+    $('#q').value = '';
+    renderSearch();
+    setTimeout(() => $('#q').focus(), 40);
+  }
+
+  $('#q').addEventListener('input', renderSearch);
+  $('#q').addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setHit(hit + 1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setHit(hit - 1); }
+    else if (e.key === 'Enter') { e.preventDefault(); document.querySelectorAll('#q-results button')[hit]?.click(); }
+  });
+
+  // ---------- wiring ----------
+  $('#go-search').onclick = openSearch;
+  $('#go-cart').onclick = () => openPanel('#cart');
+  $('#cart-close').onclick = $('#scrim').onclick = closePanels;
+  $('#cart-browse').onclick = () => { closePanels(); browse(); };
+  $('#cart-rest').onclick = () => { if (cart.rid) { closePanels(); openMenu(cart.rid); } };
+  $('#cart-clear').onclick = () => { cart = emptyCart(); syncCart(); };
+  $('#checkout').onclick = () => toast("Checkout isn't connected yet. Your cart is saved.");
+  $('#avatar-btn').onclick = () => { const willOpen = $('#acct-pop').hidden; closePanels(); setAcct(willOpen); };
+  document.addEventListener('click', (e) => { if (!e.target.closest('.account')) setAcct(false); });
+  $('#go-profile').onclick = $('#go-profile-m').onclick = () => { setAcct(false); say(''); tab('profile'); scrollTo(0, 0); };
+  $('#nav-logout').onclick = () => $('#logout').click();
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closePanels();
+    else if (e.key === '/' && !$('section').hidden && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
+      e.preventDefault();
+      openSearch();
+    }
+  });
 
   $('#profile').addEventListener('submit', async (e) => {
     e.preventDefault();
