@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { setup, query, close } from './db.js';
 import { restaurants, dishes } from './search.js';
 import { addItem } from './cart.js';
-import { previewOrder, placeOrder } from './order.js';
+import { addAddress, removeAddress } from './address.js';
+import { previewOrder, placeOrder, trackOrder, cancelOrder, statusAt } from './order.js';
 
 const users = [];
 async function makeUser() {
@@ -79,4 +80,36 @@ test('expired id or changed cart is rejected', async () => {
   const second = await previewOrder(user);
   await query(`UPDATE previews SET expires_at = now() - interval '1 second' WHERE user_id = $1`, [user.id]);
   await assert.rejects(placeOrder(user, { confirmationId: second.confirmationId }), { code: 'BAD_CONFIRMATION' });
+});
+
+test('status moves with time', () => {
+  assert.deepEqual([0, 30, 60, 150, 240].map(statusAt),
+    ['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED']);
+});
+
+test('only the owner can cancel, and only early', async () => {
+  const user = await makeUser();
+  const other = await makeUser();
+  const order = async () => {
+    await fill(user, 1);
+    return placeOrder(user, { confirmationId: (await previewOrder(user)).confirmationId });
+  };
+  const first = await order();
+  await assert.rejects(trackOrder(other, first.orderId), { code: 'NOT_FOUND' });
+  await assert.rejects(cancelOrder(other, first.orderId), { code: 'NOT_FOUND' });
+  assert.equal((await cancelOrder(user, first.orderId)).status, 'CANCELLED');
+  const late = await order();
+  await query(`UPDATE orders SET created_at = now() - interval '2 minutes' WHERE id = $1`, [late.orderId]);
+  await assert.rejects(cancelOrder(user, late.orderId), { code: 'CANNOT_CANCEL' });
+});
+
+test("another user's address cannot be used", async () => {
+  const user = await makeUser();
+  const other = await makeUser();
+  const { others } = await addAddress(user, 'Flat 2, Test Road');
+  await fill(other, 1);
+  await assert.rejects(previewOrder(other, { addressId: others[0].id }), { code: 'BAD_ADDRESS' });
+  await assert.rejects(removeAddress(other, others[0].id), { code: 'NOT_FOUND' });
+  await fill(user, 1);
+  assert.equal((await previewOrder(user, { addressId: others[0].id })).address, 'Flat 2, Test Road');
 });

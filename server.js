@@ -2,7 +2,8 @@ import express from 'express';
 import { searchDishes, restaurantsIn, menuFor } from './search.js';
 import { setup } from './db.js';
 import { viewCart, addItem, setQuantity, removeItem, clearCart, CartError } from './cart.js';
-import { previewOrder, placeOrder } from './order.js';
+import { listAddresses, addAddress, removeAddress, makeDefault } from './address.js';
+import { previewOrder, placeOrder, listOrders, trackOrder, cancelOrder } from './order.js';
 import { auth, requireUser, createDemoUser } from './auth.js';
 
 const app = express();
@@ -35,9 +36,18 @@ app.delete('/api/cart/items/:dishId', requireUser, async (req, res) =>
 app.delete('/api/cart', requireUser, async (req, res) => res.json(await clearCart(req.user)));
 
 // Shows the bill and gives a confirmation id. No order is placed here
-app.post('/api/orders/preview', requireUser, async (req, res) => res.json(await previewOrder(req.user)));
+app.post('/api/orders/preview', requireUser, async (req, res) => res.json(await previewOrder(req.user, req.body)));
 
 app.post('/api/orders', requireUser, async (req, res) => res.json(await placeOrder(req.user, req.body)));
+
+app.get('/api/orders', requireUser, async (req, res) => res.json(await listOrders(req.user)));
+app.get('/api/orders/:id', requireUser, async (req, res) => res.json(await trackOrder(req.user, req.params.id)));
+app.post('/api/orders/:id/cancel', requireUser, async (req, res) => res.json(await cancelOrder(req.user, req.params.id)));
+
+app.get('/api/addresses', requireUser, async (req, res) => res.json(await listAddresses(req.user)));
+app.post('/api/addresses', requireUser, async (req, res) => res.json(await addAddress(req.user, req.body?.text)));
+app.delete('/api/addresses/:id', requireUser, async (req, res) => res.json(await removeAddress(req.user, req.params.id)));
+app.post('/api/addresses/:id/default', requireUser, async (req, res) => res.json(await makeDefault(req.user, req.params.id)));
 
 // If anything breaks, log it and send a short message
 app.use((err, req, res, next) => {

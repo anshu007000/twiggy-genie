@@ -55,7 +55,7 @@ export async function viewCart(user, db = { query }) {
     restaurant: restaurant ? { id: restaurant.id, name: restaurant.name, is_open: restaurant.is_open } : null,
     items, subtotal,
     budget: user.budget,
-    overBudgetBy: Math.max(0, subtotal - user.budget),
+    overBudgetBy: user.budget > 0 ? Math.max(0, subtotal - user.budget) : 0, // 0 = no budget
     canOrder: items.length > 0 && items.every((i) => !i.problem),
   };
 }

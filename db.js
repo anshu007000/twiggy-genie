@@ -80,4 +80,11 @@ export const setup = () => query(`
     status TEXT NOT NULL DEFAULT 'PLACED',
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
   );
+  -- Extra addresses. The default one stays in users.address
+  CREATE TABLE IF NOT EXISTS addresses (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    city TEXT NOT NULL,
+    text TEXT NOT NULL
+  );
 `);

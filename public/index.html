@@ -64,9 +64,14 @@
   .muted { color: var(--muted); font-size: .9rem; }
   .price { color: #ff6b97; font-size: 1.3rem; font-weight: 600; }
   .closed { opacity: .45; }
-  .dot { width: .8rem; height: .8rem; border-radius: 50%; background: #ef4444; }
-  .dot.veg { background: #22c55e; }
-  .dot.egg { background: #f59e0b; }
+  /* food marks: a square with a shape, plus the word */
+  .mark { display: inline-flex; align-items: center; gap: .4rem; align-self: flex-start; justify-self: start; flex: none; font-size: .75rem; font-weight: 600; font-style: normal; white-space: nowrap; color: #ff9a8b; }
+  .mark::before { content: ""; width: .9rem; height: .9rem; border: 2px solid currentColor; border-radius: 3px; background: linear-gradient(currentColor, currentColor) center / 100% 100% no-repeat content-box; padding: 2px; clip-path: none; }
+  .mark.nonveg::before { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M5 1 9.5 9h-9z' fill='%23ff9a8b'/%3E%3C/svg%3E") center / 70% no-repeat; }
+  .mark.veg { color: #4ade80; }
+  .mark.veg::before { background: radial-gradient(circle, currentColor 60%, transparent 65%) content-box; }
+  .mark.egg { color: #fbbf24; }
+  .mark.egg::before { background: radial-gradient(ellipse 45% 65%, currentColor 90%, transparent) content-box; }
   #back { width: auto; }
   #profile { max-width: 32rem; margin: auto; }
   #genie { min-height: 75vh; border-radius: 1.5rem; padding: 2rem; display: flex; flex-direction: column; justify-content: space-between;
@@ -193,11 +198,12 @@
   #cart-empty p { margin: 0; font-size: 1.15rem; font-weight: 600; }
   #cart-empty button { width: auto; margin-top: 1rem; padding: .7rem 1.6rem; }
   #cart-lines { flex: 1; overflow: auto; margin: 0; padding: .4rem 1.5rem; }
-  #cart-lines li { display: grid; grid-template-columns: auto 1fr auto; gap: .35rem .8rem; align-items: center; padding: .95rem 0; border-bottom: 1px dashed #ffffff1c; }
+  #cart-lines li { display: grid; grid-template-columns: 1fr auto; gap: .35rem .8rem; align-items: center; padding: .95rem 0; border-bottom: 1px dashed #ffffff1c; }
   #cart-lines .nm { font-weight: 600; }
   #cart-lines .nm small { display: block; font-weight: 400; color: var(--muted); }
   #cart-lines .lt { font-weight: 600; color: #ff8fb1; }
-  #cart-lines .stepper { grid-column: 2 / 4; justify-self: start; width: 8.5rem; margin: 0; }
+  #cart-lines .stepper { grid-column: 1 / -1; justify-self: start; width: 8.5rem; margin: 0; }
+  #cart-lines .mark { display: flex; width: max-content; margin-top: .2rem; }
   #cart footer { padding: 1.2rem 1.5rem 1.5rem; border-top: 1px solid #ffffff1a; background: #00000033; }
   #cart .sum { display: flex; justify-content: space-between; align-items: baseline; font-size: 1.1rem; }
   #cart .sum strong { font-size: 1.5rem; }
@@ -342,6 +348,34 @@
   .qr { width: min(15rem, 100%); border-radius: 1rem; }
   .spinner { display: inline-block; width: 2.5rem; height: 2.5rem; margin-top: 1rem; border: 4px solid #ffffff26; border-top-color: var(--pink); border-radius: 50%; animation: spin .8s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
+  /* allergy boxes in neat columns */
+  fieldset:has([name=allergens]) { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: .6rem; padding: .8rem 1rem; }
+  fieldset:has([name=allergens]) label { display: flex; align-items: center; gap: .5rem; margin: 0; }
+  fieldset:has([name=allergens]) label:first-of-type { grid-column: 1 / -1; }
+  fieldset:has([name=allergens]) input { width: 1.1rem; height: 1.1rem; margin: 0; flex: none; }
+  #budget-chip { width: auto !important; display: inline-block; margin: 0 0 0 .5rem; padding: .2em .9em; font-size: .75em; background: #3a1c45cc; border: 1px solid #ff8fb155; }
+  #budget-row { display: flex; align-items: center; gap: .6rem; padding: .7rem 1.5rem 0; }
+  #budget-row input { width: 8rem; margin: 0; }
+  #orders-page { max-width: 36rem; margin: 0 auto; }
+  .status { font-weight: 700; color: #b7f58a; } .status.CANCELLED { color: #ff8fa8; }
+  .addr { display: flex; gap: .7rem; align-items: center; padding: .4rem 0; }
+  .addr input { width: 1.1rem; height: 1.1rem; margin: 0; flex: none; }
+  .addr-row { display: flex; gap: .5rem; align-items: center; margin-bottom: .5rem; }
+  .addr-row span { flex: 1; }
+  #addr-book { margin: .8rem 0; }
+  #addr-book input { width: 100%; }
+  .addr-row button { width: auto; margin: 0; padding: .3rem .8rem; font-size: .8rem; }
+  nav .tools > #budget-chip { position: absolute; top: calc(100% + .5rem); right: 0; width: auto; margin: 0; z-index: 4; display: flex; align-items: center; gap: .5rem; padding: .35rem .9rem; border-radius: 2rem; font-size: .8rem; font-weight: 600; white-space: nowrap; color: #fff; background: #2a1220b3; border: 1px solid #ff8fb166; box-shadow: 0 0 18px #f0316b40; backdrop-filter: blur(10px); }
+  #budget-chip svg { width: 1rem; height: 1rem; margin: 0; fill: var(--pink); }
+  #address-page { max-width: 36rem; margin: 0 auto; }
+  #address-page .back { width: auto; }
+  #address-page:not([hidden]) { animation: page-in .45s ease-out; }
+  /* dish search results, grouped by restaurant */
+  #dish-hits .shop-group { grid-column: 1 / -1; border: 1px solid #ffffff24; border-radius: 1.3rem; background: #1b121a; padding: 1rem; margin-bottom: .6rem; }
+  .shop-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: .7rem; }
+  .shop-head strong { font-size: 1.15rem; }
+  #dish-hits .shop-head button { flex: none; height: auto; width: auto; margin: 0; padding: .4rem 1rem; font-size: .85rem; }
+  .shop-dishes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr)); gap: .5rem; }
 </style>
 <main>
 <h1>Twiggy Genie</h1>
@@ -380,7 +414,6 @@
     <option>veg</option><option>jain</option><option>eggetarian</option><option>nonveg</option>
   </select></label>
   <fieldset><legend>Allergies</legend></fieldset>
-  <label>Usual budget ₹ <input name="budget" type="number" min="1" value="500"></label>
   <button>Sign up</button>
 </form>
 
@@ -412,16 +445,20 @@
   <nav><strong><img src="img/logo.png" alt=""><span>Twiggy<small>Good Food. Good Mood.</small></span></strong>
     <div class="links">
       <button id="go-home" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/></svg>Home</button>
+      <button id="go-orders"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2zm3 5v2h6V7zm0 4v2h6v-2z"/></svg>Orders</button>
       <button id="go-genie"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.5 7.500L22 12l-7.500 2.500L12 22l-2.500-7.500L2 12l7.500-2.500z"/></svg>Genie</button>
+      <button id="go-address-m" class="m-only"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg>Addresses</button>
       <button id="go-profile-m" class="m-only"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0 2c-5 0-9 3-9 8h18c0-5-4-8-9-8z"/></svg>Profile</button>
     </div>
     <div class="tools">
+      <button type="button" id="budget-chip" title="Change budget"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h12v3h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zm13 7.5a1.5 1.5 0 1 0 0 .1z"/></svg><span id="budget-val"></span></button>
       <button id="go-search" class="icon-btn" aria-label="Search (press /)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2a8 8 0 1 0 5 14.300l5.300 5.300 1.400-1.400-5.300-5.300A8 8 0 0 0 10 2zm0 2.500a5.500 5.500 0 1 1 0 11 5.500 5.500 0 0 1 0-11z"/></svg></button>
       <button id="go-cart" class="icon-btn" aria-label="Cart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM1 2v2h2l3.600 7.600-1.350 2.450C4.500 15.400 5.500 17 7 17h12v-2H7.400l1.100-2h7.450c.750 0 1.400-.400 1.750-1.030l3.580-6.490A1 1 0 0 0 20.400 4H5.200l-.940-2z"/></svg><b id="cart-count" class="cart-count" hidden>0</b></button>
       <div class="account">
         <button id="avatar-btn" aria-haspopup="menu" aria-expanded="false" aria-label="Account menu"><span id="avatar"></span><span class="first" id="nav-first"></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9.500 12 14.500 17 9.500 15.800 8.300 12 12.100 8.200 8.300z"/></svg></button>
         <div id="acct-pop" role="menu" hidden>
           <div class="head"><span class="av" id="pop-av"></span><span class="who"><span class="nm" id="pop-name"></span><span class="em" id="pop-email"></span></span></div>
+          <button id="go-address" role="menuitem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg>My addresses</button>
           <button id="go-profile" role="menuitem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0 2c-5 0-9 3-9 8h18c0-5-4-8-9-8z"/></svg>My profile</button>
           <button id="nav-logout" role="menuitem" class="danger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3H4v18h6v-2H6V5h4zm7.500 4.500-1.400 1.400 2.100 2.100H9v2h9.200l-2.100 2.100 1.400 1.400L22 12z"/></svg>Log out</button>
         </div>
@@ -435,6 +472,7 @@
   </div>
   <aside id="cart" aria-label="Your cart" inert>
     <header><div><h2>Your cart</h2><button id="cart-rest" type="button"></button></div><button id="cart-close" type="button" aria-label="Close cart">&times;</button></header>
+    <label id="budget-row">My budget ₹ <input id="budget-input" type="number" min="0" max="100000" placeholder="No limit"></label>
     <div id="cart-empty"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM1 2v2h2l3.600 7.600-1.350 2.450C4.500 15.400 5.500 17 7 17h12v-2H7.400l1.100-2h7.450c.750 0 1.400-.400 1.750-1.030l3.580-6.490A1 1 0 0 0 20.400 4H5.200l-.940-2z"/></svg><p>Your cart is empty</p><span class="muted">Add dishes from any restaurant menu.</span><button id="cart-browse" type="button">Browse restaurants</button></div>
     <ul id="cart-lines"></ul>
     <footer>
@@ -449,7 +487,7 @@
     <div class="hero">
       <span class="pill"><svg class="spark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z"/></svg>India's Smartest AI-Powered Food Delivery</span>
       <h2>Cravings?<br><em>Just Ask</em> Twiggy!</h2>
-      <p id="hello"></p>
+      <p><span id="hello"></span></p>
       <div class="actions">
         <button class="to-genie"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z"/></svg>Chat with Genie</button>
         <button id="browse" class="ghost"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2v7a2 2 0 0 0 2 2v11h2V11a2 2 0 0 0 2-2V2h-2v6H9.500V2h-1v6H8V2zM15 2v20h2v-8h3V7c0-3-2-5-5-5z"/></svg>Browse restaurants</button>
@@ -470,6 +508,18 @@
     <h2 id="co-title">Checkout</h2>
     <div id="co-body"></div>
   </div>
+  <div id="address-page" hidden>
+    <button type="button" class="back">← Back</button>
+    <h2>My addresses</h2>
+    <div class="bill"><strong>Default address</strong><p id="addr-default"></p></div>
+    <div class="bill"><strong>Other addresses</strong><div id="addr-list"></div></div>
+    <label>Add a new address <input id="addr-new" placeholder="House, street, area" maxlength="200"></label>
+    <button type="button" id="addr-add">Add address</button>
+  </div>
+  <div id="orders-page" hidden>
+    <h2>My orders</h2>
+    <div id="orders-list"></div>
+  </div>
   <div id="genie" hidden>
     <div class="chat">
     <button class="back">← Back</button>
@@ -486,9 +536,8 @@
     <button type="button" class="back">← Back</button>
     <h2>My profile</h2>
     <p id="who"></p>
-    <input name="name" placeholder="Full name" required>
-    <input name="phone" type="tel" placeholder="Mobile number">
-    <input name="address" placeholder="Address" required>
+    <label>Full name <input name="name" placeholder="Full name" required></label>
+    <label>Mobile number <input name="phone" type="tel" placeholder="10-digit mobile number" required></label>
     <label>City <select name="city">
       <option>Bengaluru</option><option>Mumbai</option><option>Delhi</option>
       <option>Hyderabad</option><option>Chennai</option><option>Pune</option>
@@ -497,7 +546,6 @@
       <option>veg</option><option>jain</option><option>eggetarian</option><option>nonveg</option>
     </select></label>
     <fieldset><legend>Allergies</legend></fieldset>
-    <label>Usual budget ₹ <input name="budget" type="number" min="1"></label>
     <button>Save changes</button>
     <button type="button" id="logout">Log out</button>
   </form>
@@ -532,9 +580,10 @@
   let restaurants = [];
 
   const tab = (id) => {
-    for (const t of ['home', 'menu', 'profile', 'genie', 'checkout-page']) $('#' + t).hidden = t !== id;
+    for (const t of ['home', 'menu', 'profile', 'genie', 'checkout-page', 'orders-page', 'address-page']) $('#' + t).hidden = t !== id;
     $('#go-home').toggleAttribute('aria-current', id === 'home' || id === 'menu');
     $('#go-genie').toggleAttribute('aria-current', id === 'genie');
+    $('#go-orders').toggleAttribute('aria-current', id === 'orders-page');
     $('#avatar-btn').toggleAttribute('aria-current', id === 'profile');
     $('#go-profile-m').toggleAttribute('aria-current', id === 'profile');
   };
@@ -617,13 +666,15 @@
 
   let currentMenu = null;
 
+  const FOOD = { veg: 'Veg', nonveg: 'Non-veg', egg: 'Egg' };
+  const foodMark = (type) => make('span', FOOD[type] ?? type, `mark ${type}`);
+
   function renderDishes() {
     if (!currentMenu) return;
     $('#dishes').replaceChildren(...currentMenu.dishes.map((d) => {
       const li = make('li', '', 'card');
-      const type = d.veg_type === 'veg' ? 'veg' : d.veg_type === 'egg' ? 'egg' : '';
-      li.append(make('span', '', `dot ${type}`), make('strong', d.name),
-        make('span', `₹${d.price}`, 'price'), make('span', `★ ${d.rating} · ${d.veg_type}`, 'muted'),
+      li.append(foodMark(d.veg_type), make('strong', d.name),
+        make('span', `₹${d.price}`, 'price'), make('span', `★ ${d.rating}`, 'muted'),
         dishControl(d));
       return li;
     }));
@@ -644,7 +695,7 @@
   async function showUser() {
     const me = await call('/api/me');
     const form = $('#profile');
-    for (const key of ['name', 'phone', 'address', 'city', 'diet', 'budget'])
+    for (const key of ['name', 'phone', 'city', 'diet'])
       form.elements[key].value = me[key] || '';
     for (const box of form.querySelectorAll('[name=allergens]'))
       box.checked = me.allergens.includes(box.value);
@@ -659,7 +710,9 @@
     $('#nav-first').textContent = label.trim().split(/\s+/)[0];
     $('#pop-name').textContent = me.name || me.username || 'Your account';
     $('#pop-email').textContent = me.email || '';
+    budget = Number(me.budget) || 0;
     await refreshCart();
+    await loadAddresses();
     dishes = dishLoad = null;
     listCategories();
     listRestaurants();
@@ -787,11 +840,13 @@
       const li = make('li', '');
       const info = make('span', l.name, 'nm');
       info.append(make('small', l.problem || `${money(l.price)} each`));
-      const type = l.veg === 'veg' ? 'veg' : l.veg === 'egg' ? 'egg' : '';
-      li.append(make('span', '', `dot ${type}`), info, make('span', money(l.price * l.qty), 'lt'), stepper(l));
+      if (l.veg) info.append(foodMark(l.veg));
+      li.append(info, make('span', money(l.price * l.qty), 'lt'), stepper(l));
       return li;
     }));
     $('#cart-sub').textContent = money(total);
+    if (document.activeElement !== $('#budget-input')) $('#budget-input').value = budget || '';
+    $('#budget-val').textContent = budget ? `Budget ${money(budget)}` : 'Set a budget';
     const hint = $('#cart-hint');
     hint.classList.toggle('over', budget > 0 && total > budget);
     hint.textContent = !budget ? 'Delivery fee and GST are shown at checkout.'
@@ -852,7 +907,7 @@
     b.type = 'button';
     b.innerHTML = `<i class="sr-ic">${icon(d.name)}</i><span class="sr-t"><strong></strong><small></small></span><span class="sr-r"><b></b><small></small></span>`;
     b.querySelector('strong').textContent = d.name;
-    b.querySelector('.sr-t small').textContent = `${r.name} \u00b7 \u2605 ${r.rating}${r.is_open ? '' : ' \u00b7 Closed now'}`;
+    b.querySelector('.sr-t small').replaceChildren(foodMark(d.veg_type)); // the restaurant is in the group heading
     b.querySelector('.sr-r b').textContent = `\u20b9${d.price}`;
     b.querySelector('.sr-r small').textContent = `dish \u2605 ${d.rating}`;
     b.onclick = async () => {
@@ -866,6 +921,24 @@
     return li;
   }
 
+  // One group per restaurant: open ones first, then by restaurant rating
+  const byShop = (found) => [...Map.groupBy(found, (m) => m.r)]
+    .sort(([a], [b]) => b.is_open - a.is_open || b.rating - a.rating);
+  const shopTitle = (r) => `${r.name} \u00b7 \u2605 ${r.rating}${r.is_open ? '' : ' \u00b7 Closed now'}`;
+
+  function shopGroup([r, list]) {
+    const li = make('li', '', 'shop-group');
+    const head = make('div', '', 'shop-head');
+    const view = make('button', 'View menu \u2192');
+    view.type = 'button';
+    view.onclick = () => openMenu(r.id);
+    head.append(make('strong', shopTitle(r)), view);
+    const ul = make('ul', '', 'shop-dishes');
+    ul.append(...list.map(dishRow));
+    li.append(head, ul);
+    return li;
+  }
+
   // The search box on the home page
   function renderDishHits() {
     const q = $('#filter').value.trim().toLowerCase();
@@ -873,7 +946,7 @@
     const found = matchDishes(q).filter(({ r }) =>
       category === 'All' || cuisinesOf(r).some((c) => c.toLowerCase() === category.toLowerCase()));
     $('#dish-hits').hidden = !found.length;
-    $('#dish-hits').replaceChildren(make('li', `Dishes (${found.length})`, 'label'), ...found.map(dishRow));
+    $('#dish-hits').replaceChildren(make('li', `Dishes (${found.length})`, 'label'), ...byShop(found).map(shopGroup));
   }
 
   let hit = 0;
@@ -904,7 +977,7 @@
     });
     if (q) loadDishes();
     const found = matchDishes(q);
-    const dishPart = found.length ? [make('li', `Dishes (${found.length})`, 'label'), ...found.map(dishRow)] : [];
+    const dishPart = byShop(found).flatMap(([r, list]) => [make('li', shopTitle(r), 'label'), ...list.map(dishRow)]);
     const head = !q ? [make('li', 'Popular right now', 'label')] : rows.length ? [make('li', 'Restaurants', 'label')] : [];
     const none = q && !dishes ? [make('li', 'Searching menus\u2026', 'none')]
       : q && !rows.length && !found.length ? [make('li', `Nothing matches \u201c${$('#q').value.trim()}\u201d`, 'none')] : [];
@@ -926,6 +999,77 @@
     else if (e.key === 'Enter') { e.preventDefault(); document.querySelectorAll('#q-results button')[hit]?.click(); }
   });
 
+  // ---------- budget, addresses, orders ----------
+  $('#budget-chip').onclick = () => { openPanel('#cart'); refreshCart(); setTimeout(() => $('#budget-input').focus(), 320); };
+  $('#budget-input').onchange = () => cartTask(async () => {
+    await call('/api/me/budget', { budget: Number($('#budget-input').value) || 0 }, 'PUT');
+    useCart(await call('/api/cart'));
+    toast('Budget saved');
+  });
+
+  function showAddresses(book) {
+    $('#addr-default').textContent = book.default || 'No address yet. Add one below.';
+    $('#addr-list').replaceChildren(...(book.others.length ? [] : [make('p', 'None saved.', 'muted')]), ...book.others.map((a) => {
+      const row = make('div', '', 'addr-row');
+      const act = (label, path, method) => {
+        const b = make('button', label);
+        b.type = 'button';
+        b.onclick = () => cartTask(async () => showAddresses(await call(path, undefined, method)));
+        return b;
+      };
+      row.append(make('span', a.text), act('Make default', `/api/addresses/${a.id}/default`, 'POST'),
+        act('Delete', `/api/addresses/${a.id}`, 'DELETE'));
+      return row;
+    }));
+  }
+  const loadAddresses = async () => showAddresses(await call('/api/addresses'));
+  const addAddress = () => cartTask(async () => {
+    showAddresses(await call('/api/addresses', { text: $('#addr-new').value }));
+    $('#addr-new').value = '';
+  });
+  $('#addr-add').onclick = addAddress;
+  const openAddresses = () => { setAcct(false); closePanels(); say(''); tab('address-page'); scrollTo(0, 0); cartTask(loadAddresses); };
+  $('#go-address').onclick = $('#go-address-m').onclick = openAddresses;
+  $('#addr-new').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); addAddress(); } };
+
+  const STATUS = { PLACED: 'Order placed', ACCEPTED: 'Restaurant accepted', PREPARING: 'Preparing your food',
+    OUT_FOR_DELIVERY: 'Out for delivery', DELIVERED: 'Delivered', CANCELLED: 'Cancelled' };
+  async function drawOrders() {
+    const orders = await call('/api/orders');
+    $('#orders-list').replaceChildren(...orders.map((o) => {
+      const box = make('div', '', 'bill');
+      box.append(make('strong', o.restaurant.name), make('p', STATUS[o.status], `status ${o.status}`),
+        make('p', `${o.items.map((i) => `${i.name} × ${i.quantity}`).join(', ')}`, 'muted'),
+        make('p', `${money(o.total)} · ${o.paymentMethod === 'upi' ? 'UPI (demo)' : 'Cash'} · ${new Date(o.createdAt).toLocaleString()}`, 'muted'));
+      if (o.canCancel) {
+        const stop = make('button', 'Cancel order');
+        stop.type = 'button';
+        stop.onclick = () => {
+          if (!confirm('Cancel this order?')) return;
+          cartTask(async () => { await call(`/api/orders/${o.orderId}/cancel`, {}); await drawOrders(); });
+        };
+        box.append(stop);
+      }
+      return box;
+    }));
+    if (!orders.length) $('#orders-list').replaceChildren(make('p', 'No orders yet.', 'muted'));
+  }
+  let ordersTimer;
+  function openOrders() {
+    closePanels();
+    say('');
+    tab('orders-page');
+    scrollTo(0, 0);
+    cartTask(drawOrders);
+    clearInterval(ordersTimer);
+    // status changes show up by themselves while this screen is open
+    ordersTimer = setInterval(() => {
+      if ($('#orders-page').hidden) return clearInterval(ordersTimer);
+      drawOrders().catch(() => {});
+    }, 5000);
+  }
+  $('#go-orders').onclick = openOrders;
+
   // ---------- wiring ----------
   $('#go-search').onclick = openSearch;
   $('#go-cart').onclick = () => { openPanel('#cart'); refreshCart(); };
@@ -939,9 +1083,10 @@
   async function openCheckout() {
     useCart(await call('/api/cart'));
     const bill = await call('/api/orders/preview', {});
+    const book = await call('/api/addresses');
     closePanels();
     tab('checkout-page');
-    showBill(bill);
+    showBill(bill, book);
     scrollTo(0, 0);
   }
 
@@ -951,12 +1096,24 @@
     return row;
   };
 
-  function showBill(bill) {
+  function addressPicker(bill, book) {
+    const box = make('div', '', 'bill');
+    box.append(make('strong', `Deliver to (${book.city})`));
+    for (const a of [{ id: null, text: book.default }, ...book.others]) {
+      const radio = Object.assign(make('input', ''), { type: 'radio', name: 'deliver', checked: a.id === bill.addressId });
+      radio.onchange = () => cartTask(async () => showBill(await call('/api/orders/preview', { addressId: a.id }), book));
+      const label = make('label', '', 'addr');
+      label.append(radio, make('span', (a.text || 'No address saved') + (a.id === null ? ' (default)' : '')));
+      box.append(label);
+    }
+    return box;
+  }
+
+  function showBill(bill, book) {
     $('#co-title').textContent = 'Checkout';
     $('#co-back').hidden = false;
     const box = make('div', '', 'bill');
-    box.append(make('strong', bill.restaurant.name), make('p', `Deliver to ${bill.address || bill.city}`, 'muted'),
-      ...bill.items.map((i) => billRow(`${i.name} × ${i.quantity}`, i.lineTotal)),
+    box.append(make('strong', bill.restaurant.name), ...bill.items.map((i) => billRow(`${i.name} × ${i.quantity}`, i.lineTotal)),
       billRow('Item total', bill.subtotal, 'line'), billRow('Delivery fee', bill.deliveryFee),
       billRow('GST', bill.gst), billRow('To pay', bill.total, 'line total'));
     if (bill.overBudgetBy) box.append(make('p', `${money(bill.overBudgetBy)} over your usual budget`, 'muted'));
@@ -988,7 +1145,13 @@
       options.append(b);
     }
     pay.append(make('strong', 'Payment'), options, panel);
-    $('#co-body').replaceChildren(box, pay);
+    if (!bill.address) {
+      const add = make('button', 'Add an address to continue');
+      add.type = 'button';
+      add.onclick = () => { tab('address-page'); cartTask(loadAddresses); };
+      pay.replaceChildren(add);
+    }
+    $('#co-body').replaceChildren(addressPicker(bill, book), box, pay);
   }
 
   async function placeIt(bill, paymentMethod) {
@@ -1014,6 +1177,10 @@
     home.onclick = () => tab('home');
     box.append(make('strong', order.restaurant.name), make('p', `Order ${order.orderId.slice(0, 8).toUpperCase()}`, 'muted'),
       billRow(paymentMethod === 'upi' ? 'Paid by UPI (demo)' : 'Pay in cash on delivery', order.total, 'total'), home);
+    const track = make('button', 'Track order');
+    track.type = 'button';
+    track.onclick = openOrders;
+    box.append(track);
     $('#co-body').replaceChildren(box);
   }
   $('#avatar-btn').onclick = () => { const willOpen = $('#acct-pop').hidden; closePanels(); setAcct(willOpen); };
@@ -1032,13 +1199,19 @@
     e.preventDefault();
     const data = new FormData(e.target);
     const body = { ...Object.fromEntries(data),
-      allergens: data.getAll('allergens'), budget: Number(data.get('budget')) };
+      allergens: data.getAll('allergens') };
     try {
       await call('/api/me', body, 'PUT');
       await showUser();
       say('Profile saved.');
+      toast('Profile saved');
       scrollTo(0, 0);
-    } catch (err) { say(err.message); }
+    } catch (err) {
+      say(err.message);
+      toast(err.message);
+      // show the number that is really saved, so it never looks like the new one was kept
+      if (/phone/i.test(err.message)) $('#profile').elements.phone.value = (await call('/api/me')).phone || '';
+    }
   });
 
   for (const name of forms) {
@@ -1048,7 +1221,7 @@
       const body = Object.fromEntries(data);
       if (name === 'signup') {
         body.allergens = data.getAll('allergens');
-        body.budget = Number(body.budget);
+        body.budget = 0; // set later from the cart
       }
       if (name === 'verify' || name === 'reset') body.ticket = ticket;
       const button = e.target.querySelector('button');

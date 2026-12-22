@@ -29,7 +29,8 @@ function problem({ city, diet, allergens, budget }) {
   if (!DIETS.includes(diet)) return 'Unknown diet';
   if (!Array.isArray(allergens) || !allergens.every((a) => ALLERGENS.includes(a)))
     return 'Unknown allergen';
-  if (!Number.isInteger(budget) || budget <= 0) return 'Budget must be a whole number above 0';
+  if (!Number.isInteger(budget) || budget < 0 || budget > 100000)
+    return 'Budget must be a whole number from 0 to 100000'; // 0 = no budget
   return null;
 }
 
@@ -198,22 +199,32 @@ auth.get('/me', requireUser, (req, res) => res.json(req.user));
 auth.put('/me', requireUser, async (req, res) => {
   const b = req.body || {};
   const name = String(b.name || '').trim();
-  const address = String(b.address || '').trim();
+  const address = String(b.address ?? req.user.address ?? '').trim(); // edited on its own page
   const phone = String(b.phone || '').trim() || null;
-  let error = problem(b);
-  if (!name || !address) error = 'Enter your name and address';
-  else if (phone && phone !== req.user.phone && !/^[6-9][0-9]{9}$/.test(phone))
+  const budget = b.budget ?? req.user.budget; // the budget is now set from the cart
+  let error = problem({ ...b, budget });
+  if (!name) error = 'Enter your name';
+  else if (!phone) error = 'Enter your mobile number';
+  else if (phone !== req.user.phone && !/^[6-9][0-9]{9}$/.test(phone))
     error = 'Enter a 10-digit mobile number';
   if (error) return res.status(400).json({ error });
   try {
     await query(`UPDATE users SET name = $1, phone = $2, address = $3, city = $4,
       diet = $5, allergens = $6, budget = $7 WHERE id = $8`,
-      [name, phone, address, b.city, b.diet, b.allergens, b.budget, req.user.id]);
+      [name, phone, address, b.city, b.diet, b.allergens, budget, req.user.id]);
     res.json({ ok: true });
   } catch (e) {
     if (e.code !== '23505') throw e;
-    res.status(409).json({ error: 'That phone number is already in use' });
+    res.status(409).json({ error: 'That phone number is already in use. Nothing was saved' });
   }
+});
+
+auth.put('/me/budget', requireUser, async (req, res) => {
+  const budget = req.body?.budget;
+  const error = problem({ ...req.user, budget });
+  if (error) return res.status(400).json({ error });
+  await query('UPDATE users SET budget = $1 WHERE id = $2', [budget, req.user.id]);
+  res.json({ ok: true });
 });
 
 // Shortcut for my own laptop only. It is off on the live server.
