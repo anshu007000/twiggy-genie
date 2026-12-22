@@ -65,9 +65,9 @@
   .price { color: #ff6b97; font-size: 1.3rem; font-weight: 600; }
   .closed { opacity: .45; }
   /* food marks: a square with a shape, plus the word */
-  .mark { display: inline-flex; align-items: center; gap: .4rem; align-self: flex-start; justify-self: start; flex: none; font-size: .75rem; font-weight: 600; font-style: normal; white-space: nowrap; color: #ff9a8b; }
+  .mark { display: inline-flex; align-items: center; gap: .4rem; align-self: flex-start; justify-self: start; flex: none; font-size: .75rem; font-weight: 600; font-style: normal; white-space: nowrap; color: #ff5c5c; }
   .mark::before { content: ""; width: .9rem; height: .9rem; border: 2px solid currentColor; border-radius: 3px; background: linear-gradient(currentColor, currentColor) center / 100% 100% no-repeat content-box; padding: 2px; clip-path: none; }
-  .mark.nonveg::before { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M5 1 9.5 9h-9z' fill='%23ff9a8b'/%3E%3C/svg%3E") center / 70% no-repeat; }
+  .mark.nonveg::before { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M5 1 9.5 9h-9z' fill='%23ff5c5c'/%3E%3C/svg%3E") center / 70% no-repeat; }
   .mark.veg { color: #4ade80; }
   .mark.veg::before { background: radial-gradient(circle, currentColor 60%, transparent 65%) content-box; }
   .mark.egg { color: #fbbf24; }
@@ -376,6 +376,22 @@
   .shop-head strong { font-size: 1.15rem; }
   #dish-hits .shop-head button { flex: none; height: auto; width: auto; margin: 0; padding: .4rem 1rem; font-size: .85rem; }
   .shop-dishes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr)); gap: .5rem; }
+  #title { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; padding: 1.1rem 1.4rem; border-radius: 1.2rem; border-left: .45rem solid var(--pink); background: linear-gradient(90deg, #f0316b40, #f0316b0a); }
+  .shop-name { font-size: 2rem; font-weight: 800; }
+  .shop-rating { font-size: 1rem; color: #b7f58a; }
+  .shut-label { display: inline-block; justify-self: start; align-self: flex-start; padding: .2rem .8rem; border-radius: 2rem; font-size: .8rem; font-weight: 700; color: #fff; background: #d92d2d; }
+  .shut-text { color: #ff5c5c !important; }
+  .card.closed { opacity: 1; }
+  .card.closed > :not(.shut-label), #dishes.shut .card > :not(.shut-label) { opacity: .35; filter: grayscale(1); }
+  #dish-hits .shop-group.shut .shop-dishes, .shop-group.shut .shop-head strong { opacity: .4; filter: grayscale(1); }
+  .shop-head .shut-label { margin-right: auto; }
+  .card.found { outline: 0; }
+  #dishes .card.found.veg { border-color: #22c55e; box-shadow: 0 0 0 3px #22c55e, 0 0 28px #22c55e99; background: #22c55e1f; }
+  #dishes .card.found.nonveg { border-color: #ff4d4f; box-shadow: 0 0 0 3px #ff4d4f, 0 0 28px #ff4d4f99; background: #ff4d4f1f; }
+  #dishes .card.found.egg { border-color: #fbbf24; box-shadow: 0 0 0 3px #fbbf24, 0 0 28px #fbbf2499; background: #fbbf241f; }
+  #no-result { text-align: center; padding: 2.5rem 1rem; border: 1px dashed #ffffff2b; border-radius: 1.3rem; }
+  #no-result strong { font-size: 1.4rem; }
+  #no-result button { width: auto; display: block; margin: .8rem auto 0; }
 </style>
 <main>
 <h1>Twiggy Genie</h1>
@@ -502,6 +518,7 @@
     <div class="row"><h3>Popular restaurants <small id="count"></small></h3><button id="all">View all →</button><input id="filter" placeholder="Search dish, restaurant or cuisine" aria-label="Search"></div>
     <ul id="dish-hits" class="hits" hidden></ul>
     <ul id="restaurants"></ul>
+    <div id="no-result" hidden></div>
   </div>
   <div id="checkout-page" hidden>
     <button id="co-back" type="button">← Back</button>
@@ -608,7 +625,7 @@
       banner.innerHTML = icon(cuisinesOf(r).join());
       card.append(banner, make('strong', r.name),
         make('span', `★ ${r.rating}`), make('span', cuisinesOf(r).join(', '), 'muted'),
-        make('span', r.is_open ? 'Open now' : 'Closed now', 'muted'));
+        make('span', r.is_open ? 'Open now' : 'Closed now', r.is_open ? 'muted' : 'shut-label'));
       card.onclick = () => openMenu(r.id);
       const li = make('li', '');
       li.append(card);
@@ -684,7 +701,11 @@
     try {
       const menu = await call(`/api/restaurants/${id}/menu`);
       currentMenu = { id, name: menu.name, is_open: menu.is_open, dishes: menu.dishes };
-      $('#title').textContent = menu.name + (menu.is_open ? '' : ' (closed now)');
+      const shop = restaurants.find((r) => r.id === id);
+      $('#title').replaceChildren(make('span', menu.name, 'shop-name'),
+        ...(shop ? [make('span', `\u2605 ${shop.rating}`, 'shop-rating')] : []),
+        ...(menu.is_open ? [] : [make('span', 'Closed now', 'shut-label')]));
+      $('#dishes').classList.toggle('shut', !menu.is_open);
       renderDishes();
       say(menu.dishes.length ? '' : 'Nothing here matches your diet and allergies.');
       tab('menu');
@@ -788,7 +809,7 @@
   }
 
   function dishControl(d) {
-    if (!currentMenu.is_open) return make('span', 'Closed now', 'muted');
+    if (!currentMenu.is_open) return make('span', 'Closed now', 'shut-label');
     const line = cart.rid === currentMenu.id && cart.lines.find((l) => l.id === dishId(d));
     if (line) return stepper(line);
     const add = make('button', 'Add', 'add');
@@ -914,7 +935,7 @@
       closePanels();
       await openMenu(r.id);
       const card = [...$('#dishes').children].find((c) => c.querySelector('strong').textContent === d.name);
-      card?.classList.add('found');
+      card?.classList.add('found', d.veg_type);
       card?.scrollIntoView({ block: 'center' });
     };
     li.append(b);
@@ -924,15 +945,15 @@
   // One group per restaurant: open ones first, then by restaurant rating
   const byShop = (found) => [...Map.groupBy(found, (m) => m.r)]
     .sort(([a], [b]) => b.is_open - a.is_open || b.rating - a.rating);
-  const shopTitle = (r) => `${r.name} \u00b7 \u2605 ${r.rating}${r.is_open ? '' : ' \u00b7 Closed now'}`;
+  const shopTitle = (r) => `${r.name} \u00b7 \u2605 ${r.rating}`;
 
   function shopGroup([r, list]) {
-    const li = make('li', '', 'shop-group');
+    const li = make('li', '', r.is_open ? 'shop-group' : 'shop-group shut');
     const head = make('div', '', 'shop-head');
     const view = make('button', 'View menu \u2192');
     view.type = 'button';
     view.onclick = () => openMenu(r.id);
-    head.append(make('strong', shopTitle(r)), view);
+    head.append(make('strong', shopTitle(r)), ...(r.is_open ? [] : [make('span', 'Closed now', 'shut-label')]), view);
     const ul = make('ul', '', 'shop-dishes');
     ul.append(...list.map(dishRow));
     li.append(head, ul);
@@ -947,6 +968,28 @@
       category === 'All' || cuisinesOf(r).some((c) => c.toLowerCase() === category.toLowerCase()));
     $('#dish-hits').hidden = !found.length;
     $('#dish-hits').replaceChildren(make('li', `Dishes (${found.length})`, 'label'), ...byShop(found).map(shopGroup));
+    showNothing(q, found);
+  }
+
+  // A clear message when a search has no dish and no restaurant
+  function showNothing(q, found) {
+    const box = $('#no-result');
+    box.hidden = !q || found.length > 0 || $('#restaurants').children.length > 0;
+    if (box.hidden) return;
+    if (q.length > 1 && !dishes) return box.replaceChildren(make('p', 'Searching menus\u2026'));
+    const elsewhere = category !== 'All' && (matchDishes(q).length > 0 || restaurants.some((r) =>
+      `${r.name} ${cuisinesOf(r).join(' ')}`.toLowerCase().includes(q)));
+    box.replaceChildren(make('strong', `Oops, \u201c${q}\u201d is not available`),
+      make('p', elsewhere ? `Nothing in ${category}, but other categories have it.` : 'Try another dish or restaurant.', 'muted'));
+    const all = make('button', elsewhere ? 'Show it from all categories' : 'See all restaurants');
+    all.type = 'button';
+    all.onclick = () => {
+      const typed = elsewhere ? $('#filter').value : '';
+      $('#categories button').click();
+      $('#filter').value = typed;
+      $('#filter').dispatchEvent(new Event('input'));
+    };
+    box.append(all);
   }
 
   let hit = 0;
@@ -977,10 +1020,10 @@
     });
     if (q) loadDishes();
     const found = matchDishes(q);
-    const dishPart = byShop(found).flatMap(([r, list]) => [make('li', shopTitle(r), 'label'), ...list.map(dishRow)]);
+    const dishPart = byShop(found).flatMap(([r, list]) => [make('li', shopTitle(r) + (r.is_open ? '' : ' \u00b7 Closed now'), r.is_open ? 'label' : 'label shut-text'), ...list.map(dishRow)]);
     const head = !q ? [make('li', 'Popular right now', 'label')] : rows.length ? [make('li', 'Restaurants', 'label')] : [];
     const none = q && !dishes ? [make('li', 'Searching menus\u2026', 'none')]
-      : q && !rows.length && !found.length ? [make('li', `Nothing matches \u201c${$('#q').value.trim()}\u201d`, 'none')] : [];
+      : q && !rows.length && !found.length ? [make('li', `Oops, not available: nothing matches \u201c${$('#q').value.trim()}\u201d`, 'none')] : [];
     $('#q-results').replaceChildren(...dishPart, ...head, ...rows, ...none);
     setHit(0);
   }
