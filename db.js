@@ -72,4 +72,12 @@ export const setup = () => query(`
     snapshot JSONB NOT NULL,
     expires_at TIMESTAMPTZ NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS orders (
+    id TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    bill JSONB NOT NULL,
+    payment_method TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'PLACED',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  );
 `);

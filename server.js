@@ -2,7 +2,7 @@ import express from 'express';
 import { searchDishes, restaurantsIn, menuFor } from './search.js';
 import { setup } from './db.js';
 import { viewCart, addItem, setQuantity, removeItem, clearCart, CartError } from './cart.js';
-import { previewOrder } from './order.js';
+import { previewOrder, placeOrder } from './order.js';
 import { auth, requireUser, createDemoUser } from './auth.js';
 
 const app = express();
@@ -36,6 +36,8 @@ app.delete('/api/cart', requireUser, async (req, res) => res.json(await clearCar
 
 // Shows the bill and gives a confirmation id. No order is placed here
 app.post('/api/orders/preview', requireUser, async (req, res) => res.json(await previewOrder(req.user)));
+
+app.post('/api/orders', requireUser, async (req, res) => res.json(await placeOrder(req.user, req.body)));
 
 // If anything breaks, log it and send a short message
 app.use((err, req, res, next) => {

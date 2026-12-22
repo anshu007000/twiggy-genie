@@ -33,8 +33,8 @@ function blocked(user, dish, restaurant) {
 }
 
 // Prices and names come from the dataset. Descriptions are never included
-export async function viewCart(user) {
-  const { rows } = await query(
+export async function viewCart(user, db = { query }) {
+  const { rows } = await db.query(
     `SELECT c.restaurant_id, i.dish_id, i.quantity FROM carts c
      JOIN cart_items i ON i.user_id = c.user_id
      WHERE c.user_id = $1 ORDER BY i.dish_id`, [user.id]);

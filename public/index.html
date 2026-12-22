@@ -329,6 +329,19 @@
     .badges > :nth-child(2) { right: calc(625 * var(--u)); top: calc(430 * var(--u)); }
     .badges > :nth-child(3) { right: calc(24 * var(--u)); top: calc(430 * var(--u)); }
   }
+  #checkout-page { max-width: 36rem; margin: 0 auto; }
+  #co-back { width: auto; }
+  .bill { border: 1px solid #ffffff1f; border-radius: 1.2rem; background: #1e141c; padding: 1.3rem; margin-bottom: 1rem; }
+  .bill-row { display: flex; justify-content: space-between; gap: 1rem; padding: .3rem 0; }
+  .bill-row.line { border-top: 1px dashed #ffffff2b; margin-top: .5rem; padding-top: .7rem; }
+  .bill-row.total, .amount { font-size: 1.3rem; font-weight: 700; }
+  .pay-options { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+  .pay-options button { background: none; border: 1px solid #ffffff3d; }
+  .pay-options button[aria-pressed=true] { border-color: var(--pink); background: #f0316b33; }
+  .pay-panel { text-align: center; }
+  .qr { width: min(15rem, 100%); border-radius: 1rem; }
+  .spinner { display: inline-block; width: 2.5rem; height: 2.5rem; margin-top: 1rem; border: 4px solid #ffffff26; border-top-color: var(--pink); border-radius: 50%; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
 </style>
 <main>
 <h1>Twiggy Genie</h1>
@@ -425,9 +438,8 @@
     <div id="cart-empty"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM1 2v2h2l3.600 7.600-1.350 2.450C4.500 15.400 5.500 17 7 17h12v-2H7.400l1.100-2h7.450c.750 0 1.400-.400 1.750-1.030l3.580-6.490A1 1 0 0 0 20.400 4H5.200l-.940-2z"/></svg><p>Your cart is empty</p><span class="muted">Add dishes from any restaurant menu.</span><button id="cart-browse" type="button">Browse restaurants</button></div>
     <ul id="cart-lines"></ul>
     <footer>
-      <div class="sum"><span>Subtotal</span><strong id="cart-sub"></strong></div>
+      <div class="sum"><span>Item total</span><strong id="cart-sub"></strong></div>
       <p id="cart-hint" class="muted"></p>
-      <p id="cart-bill" class="muted" hidden></p>
       <button id="checkout" type="button">Checkout</button>
       <button id="cart-clear" type="button" class="linkish">Clear cart</button>
     </footer>
@@ -452,6 +464,11 @@
     <div class="row"><h3>Popular restaurants <small id="count"></small></h3><button id="all">View all →</button><input id="filter" placeholder="Search dish, restaurant or cuisine" aria-label="Search"></div>
     <ul id="dish-hits" class="hits" hidden></ul>
     <ul id="restaurants"></ul>
+  </div>
+  <div id="checkout-page" hidden>
+    <button id="co-back" type="button">← Back</button>
+    <h2 id="co-title">Checkout</h2>
+    <div id="co-body"></div>
   </div>
   <div id="genie" hidden>
     <div class="chat">
@@ -515,7 +532,7 @@
   let restaurants = [];
 
   const tab = (id) => {
-    for (const t of ['home', 'menu', 'profile', 'genie']) $('#' + t).hidden = t !== id;
+    for (const t of ['home', 'menu', 'profile', 'genie', 'checkout-page']) $('#' + t).hidden = t !== id;
     $('#go-home').toggleAttribute('aria-current', id === 'home' || id === 'menu');
     $('#go-genie').toggleAttribute('aria-current', id === 'genie');
     $('#avatar-btn').toggleAttribute('aria-current', id === 'profile');
@@ -631,6 +648,7 @@
       form.elements[key].value = me[key] || '';
     for (const box of form.querySelectorAll('[name=allergens]'))
       box.checked = me.allergens.includes(box.value);
+    noneBoxes.forEach((sync) => sync());
     $('#who').textContent = `${me.email}${me.username ? ' · @' + me.username : ''}`;
     $('#hello').textContent = `Hi ${me.name || 'there'}, delivering in ${me.city}`;
     $('#city').textContent = me.city;
@@ -649,6 +667,23 @@
     show(null);
     $('section').hidden = false;
   }
+
+  // "No allergies" is only a screen choice. It is ticked when nothing else is
+  const noneBoxes = [...new Set([...document.querySelectorAll('[name=allergens]')].map((b) => b.closest('fieldset')))]
+    .map((set) => {
+      const boxes = [...set.querySelectorAll('[name=allergens]')];
+      const none = Object.assign(document.createElement('input'), { type: 'checkbox' });
+      const label = document.createElement('label');
+      label.append(none, ' No allergies');
+      boxes[0].closest('label').before(label);
+      // while "No allergies" is ticked, the other boxes are locked
+      const lock = () => boxes.forEach((b) => { b.disabled = none.checked; });
+      const sync = () => { none.checked = !boxes.some((b) => b.checked); lock(); };
+      none.onchange = () => { if (none.checked) boxes.forEach((b) => { b.checked = false; }); lock(); };
+      set.closest('form')?.addEventListener('reset', () => setTimeout(sync));
+      sync();
+      return sync;
+    });
 
   $('#filter').addEventListener('input', () => { listRestaurants(); renderDishHits(); });
   $('#back').onclick = $('#go-home').onclick = () => { say(''); tab('home'); };
@@ -756,11 +791,10 @@
       li.append(make('span', '', `dot ${type}`), info, make('span', money(l.price * l.qty), 'lt'), stepper(l));
       return li;
     }));
-    $('#cart-bill').hidden = true; // any cart change makes the old bill out of date
     $('#cart-sub').textContent = money(total);
     const hint = $('#cart-hint');
     hint.classList.toggle('over', budget > 0 && total > budget);
-    hint.textContent = !budget ? 'Delivery fee and taxes are added at checkout.'
+    hint.textContent = !budget ? 'Delivery fee and GST are shown at checkout.'
       : total > budget ? `${money(total - budget)} over your usual budget of ${money(budget)}`
       : `Within your usual budget of ${money(budget)}`;
   }
@@ -899,16 +933,89 @@
   $('#cart-browse').onclick = () => { closePanels(); browse(); };
   $('#cart-rest').onclick = () => { if (cart.rid) { closePanels(); openMenu(cart.rid); } };
   $('#cart-clear').onclick = () => cartTask(async () => useCart(await call('/api/cart', undefined, 'DELETE')));
-  $('#checkout').onclick = () => cartTask(async () => {
+  $('#checkout').onclick = () => cartTask(openCheckout);
+  $('#co-back').onclick = () => { tab('home'); openPanel('#cart'); };
+
+  async function openCheckout() {
     useCart(await call('/api/cart'));
     const bill = await call('/api/orders/preview', {});
-    const until = new Date(bill.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    const line = $('#cart-bill');
-    line.textContent = `Bill ${money(bill.total)}, deliver to ${bill.address || bill.city}. Confirmed price held until ${until}.`
-      + (bill.needsExtraConfirmation ? ' This is a large order, so we will ask you twice.' : '')
-      + ' Placing the order comes next.';
-    line.hidden = false;
-  });
+    closePanels();
+    tab('checkout-page');
+    showBill(bill);
+    scrollTo(0, 0);
+  }
+
+  const billRow = (label, value, cls = '') => {
+    const row = make('div', '', `bill-row ${cls}`);
+    row.append(make('span', label), make('span', money(value)));
+    return row;
+  };
+
+  function showBill(bill) {
+    $('#co-title').textContent = 'Checkout';
+    $('#co-back').hidden = false;
+    const box = make('div', '', 'bill');
+    box.append(make('strong', bill.restaurant.name), make('p', `Deliver to ${bill.address || bill.city}`, 'muted'),
+      ...bill.items.map((i) => billRow(`${i.name} × ${i.quantity}`, i.lineTotal)),
+      billRow('Item total', bill.subtotal, 'line'), billRow('Delivery fee', bill.deliveryFee),
+      billRow('GST', bill.gst), billRow('To pay', bill.total, 'line total'));
+    if (bill.overBudgetBy) box.append(make('p', `${money(bill.overBudgetBy)} over your usual budget`, 'muted'));
+
+    const pay = make('div', '', 'bill');
+    const panel = make('div', '', 'pay-panel');
+    let timer;
+    const choose = (method) => {
+      clearTimeout(timer);
+      for (const b of options.children) b.setAttribute('aria-pressed', b.dataset.method === method);
+      const amount = make('p', `${method === 'upi' ? 'Pay' : 'Keep ready in cash'}: ${money(bill.total)}`, 'amount');
+      const done = make('button', method === 'upi' ? 'I have paid (demo)' : 'Place order');
+      done.type = 'button';
+      done.onclick = () => { done.disabled = true; cartTask(() => placeIt(bill, method)).then(() => { done.disabled = false; }); };
+      if (method === 'cod') return panel.replaceChildren(amount, done);
+      panel.replaceChildren(make('span', '', 'spinner'), make('p', 'Generating your QR…', 'muted'));
+      timer = setTimeout(() => {
+        const qr = Object.assign(make('img', '', 'qr'), { src: 'img/qr-sample.jpg', alt: 'Sample payment QR' });
+        panel.replaceChildren(amount, qr, make('p', 'Sample QR for demo only. No money is taken.', 'muted'), done);
+      }, 1500);
+    };
+    const options = make('div', '', 'pay-options');
+    for (const [method, label] of [['upi', 'Pay now (UPI)'], ['cod', 'Cash on delivery']]) {
+      const b = make('button', label);
+      b.type = 'button';
+      b.dataset.method = method;
+      b.setAttribute('aria-pressed', 'false');
+      b.onclick = () => choose(method);
+      options.append(b);
+    }
+    pay.append(make('strong', 'Payment'), options, panel);
+    $('#co-body').replaceChildren(box, pay);
+  }
+
+  async function placeIt(bill, paymentMethod) {
+    const body = { confirmationId: bill.confirmationId, paymentMethod };
+    if (bill.needsExtraConfirmation) {
+      if (!confirm(`This is a large order of ${money(bill.total)}. Place it?`)) return;
+      body.confirmLarge = true;
+    }
+    let order;
+    try {
+      order = await call('/api/orders', body);
+    } catch (err) {
+      if (!['BAD_CONFIRMATION', 'BILL_CHANGED'].includes(err.code)) throw err;
+      await openCheckout(); // show a fresh bill
+      throw err;
+    }
+    useCart(await call('/api/cart'));
+    $('#co-title').textContent = 'Order placed';
+    $('#co-back').hidden = true;
+    const box = make('div', '', 'bill');
+    const home = make('button', 'Back to home');
+    home.type = 'button';
+    home.onclick = () => tab('home');
+    box.append(make('strong', order.restaurant.name), make('p', `Order ${order.orderId.slice(0, 8).toUpperCase()}`, 'muted'),
+      billRow(paymentMethod === 'upi' ? 'Paid by UPI (demo)' : 'Pay in cash on delivery', order.total, 'total'), home);
+    $('#co-body').replaceChildren(box);
+  }
   $('#avatar-btn').onclick = () => { const willOpen = $('#acct-pop').hidden; closePanels(); setAcct(willOpen); };
   document.addEventListener('click', (e) => { if (!e.target.closest('.account')) setAcct(false); });
   $('#go-profile').onclick = $('#go-profile-m').onclick = () => { setAcct(false); say(''); tab('profile'); scrollTo(0, 0); };
