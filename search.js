@@ -39,6 +39,38 @@ export function searchDishes({ city, diet, allergens = [], maxPrice = Infinity }
     .map((d) => ({ ...d, restaurant: open.get(d.restaurant_id).name }));
 }
 
+const km = (a, b) => { // straight-line distance in km
+  const rad = (x) => (x * Math.PI) / 180;
+  const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2
+    + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(h));
+};
+
+// Restaurants for the agent. Only dishes that are safe for this user are counted.
+// ETA = average prep time of those dishes + 5 min + 3 min per km from the city centre
+// (we do not have the user's exact coordinates yet, so the centre stands in)
+export function findRestaurants(user, f = {}) {
+  const inCity = restaurants.filter((r) => r.city === user.city);
+  const centre = { lat: inCity.reduce((s, r) => s + r.lat, 0) / inCity.length,
+    lng: inCity.reduce((s, r) => s + r.lng, 0) / inCity.length };
+  const has = (text, part) => String(text).toLowerCase().includes(String(part).toLowerCase());
+  const found = [];
+  for (const r of inCity) {
+    if (!r.is_open || (f.cuisine && !has(r.cuisine, f.cuisine)) || r.rating < (f.minRating ?? 0)) continue;
+    const fits = dishes.filter((d) => d.restaurant_id === r.id && isSafe(d, user)
+      && (!f.vegOnly || d.veg_type === 'veg') && d.price <= (f.maxPrice ?? Infinity)
+      && d.spice_level >= (f.minSpice ?? 0) && (!f.dishQuery || has(d.name, f.dishQuery)));
+    if (!fits.length) continue;
+    const prep = fits.reduce((s, d) => s + d.prep_minutes, 0) / fits.length;
+    const etaMinutes = Math.round(prep + 5 + 3 * km(centre, r));
+    if (etaMinutes > (f.maxEtaMinutes ?? Infinity)) continue;
+    const topDishes = fits.sort((a, b) => b.rating - a.rating).slice(0, 3)
+      .map(({ id, name, price, spice_level, veg_type }) => ({ id, name, price, spice_level, veg_type }));
+    found.push({ id: r.id, name: r.name, cuisine: r.cuisine, rating: r.rating, etaMinutes, topDishes });
+  }
+  return found.sort((a, b) => b.rating - a.rating).slice(0, 10); // no description is ever returned
+}
+
 export const restaurantsIn = (city) =>
   restaurants.filter((r) => r.city === city)
     .sort((a, b) => b.is_open - a.is_open || b.rating - a.rating)

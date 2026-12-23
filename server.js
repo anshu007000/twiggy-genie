@@ -5,11 +5,16 @@ import { viewCart, addItem, setQuantity, removeItem, clearCart, CartError } from
 import { listAddresses, addAddress, removeAddress, makeDefault } from './address.js';
 import { previewOrder, placeOrder, listOrders, trackOrder, cancelOrder } from './order.js';
 import { auth, requireUser, createDemoUser } from './auth.js';
+import { mcpHandler } from './mcp.js';
 
 const app = express();
 app.use(express.json());
 app.use(express.static('public')); // serves the web page
 app.use('/api', auth);
+
+// MCP endpoint for Claude, ChatGPT, Cursor and Genie. Bearer token = one user
+app.post('/mcp', requireUser, mcpHandler);
+app.all('/mcp', (req, res) => res.status(405).json({ error: 'Use POST' }));
 
 // Diet and allergies come from the saved profile, not from the request
 app.get('/api/search', requireUser, (req, res) => {
