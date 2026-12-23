@@ -407,6 +407,15 @@
   #likes input:checked + span { border-color: var(--pink); background: #f0316b45; }
   #likes input:focus-visible + span { outline: 2px solid #fff; }
   body.searching #home { padding-bottom: 60vh; }
+  #budget-pop { position: absolute; top: calc(100% + 3rem); right: 0; z-index: 30; display: flex; align-items: center; gap: .4rem; width: max-content; margin: 0; padding: .5rem; border-radius: 1rem; background: #24141f; border: 1px solid #ff8fb166; box-shadow: 0 10px 30px #0008; }
+  #budget-pop[hidden] { display: none; }
+  #budget-pop input { width: 8rem; margin: 0; padding: .4rem .8rem; }
+  #budget-pop button { width: auto; margin: 0; padding: .4rem 1rem; }
+  .marks { display: flex; gap: .5rem; align-items: center; }
+  span.jain { font-size: .72rem; font-weight: 700; padding: .1rem .55rem; border-radius: 2rem; color: #ffd479; border: 1px solid #ffd47999; }
+  #diet-line { margin: 0 0 .6rem; text-align: right; }
+  #types button.jain[aria-pressed=true] { border-color: #ffd479; background: #ffd47933; }
+  #types button.jain { color: #fff; }
 </style>
 <main>
 <h1>Twiggy Genie</h1>
@@ -483,6 +492,10 @@
     </div>
     <div class="tools">
       <button type="button" id="budget-chip" title="Change budget"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h12v3h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zm13 7.5a1.5 1.5 0 1 0 0 .1z"/></svg><span id="budget-val"></span></button>
+      <form id="budget-pop" hidden>
+        <input id="budget-quick" type="number" min="0" max="100000" placeholder="No limit" aria-label="Budget in rupees">
+        <button>Save</button>
+      </form>
       <button id="go-search" class="icon-btn" aria-label="Search (press /)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2a8 8 0 1 0 5 14.300l5.300 5.300 1.400-1.400-5.300-5.300A8 8 0 0 0 10 2zm0 2.500a5.500 5.500 0 1 1 0 11 5.500 5.500 0 0 1 0-11z"/></svg></button>
       <button id="go-cart" class="icon-btn" aria-label="Cart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM1 2v2h2l3.600 7.600-1.350 2.450C4.500 15.400 5.500 17 7 17h12v-2H7.400l1.100-2h7.450c.750 0 1.400-.400 1.750-1.030l3.580-6.490A1 1 0 0 0 20.400 4H5.200l-.940-2z"/></svg><b id="cart-count" class="cart-count" hidden>0</b></button>
       <div class="account">
@@ -531,6 +544,7 @@
     </div>
     <div id="categories"></div>
     <div class="row"><h3>Popular restaurants <small id="count"></small></h3><button id="all">View all →</button><input id="filter" placeholder="Search dish, restaurant or cuisine" aria-label="Search"></div>
+    <p class="muted" id="diet-line">Your diet: <strong id="diet-note"></strong></p>
     <div id="types" role="group" aria-label="Show food type" hidden></div>
     <ul id="dish-hits" class="hits" hidden></ul>
     <ul id="restaurants"></ul>
@@ -563,6 +577,7 @@
   <div id="menu" hidden>
     <button id="back">← Back</button>
     <h2 id="title"></h2>
+    <p class="muted" id="hidden-note"></p>
     <ul id="dishes"></ul>
   </div>
   <form id="profile" hidden>
@@ -703,13 +718,20 @@
 
   const FOOD = { veg: 'Veg', nonveg: 'Non-veg', egg: 'Egg' };
   const foodMark = (type) => make('span', FOOD[type] ?? type, `mark ${type}`);
+  // the veg mark, plus a Jain tag when the dish is Jain friendly
+  const marks = (d) => {
+    const box = make('span', '', 'marks');
+    box.append(foodMark(d.veg_type));
+    if (d.veg_type === 'veg' && d.jain_friendly) box.append(make('span', 'Jain', 'jain'));
+    return box;
+  };
 
   function renderDishes() {
     if (!currentMenu) return;
     $('#dishes').replaceChildren(...currentMenu.dishes.filter(wanted).map((d) => {
       const li = make('li', '', 'card');
       li.dataset.id = dishId(d);
-      li.append(foodMark(d.veg_type), make('strong', d.name),
+      li.append(marks(d), make('strong', d.name),
         make('span', `₹${d.price}`, 'price'), make('span', `★ ${d.rating}`, 'muted'),
         dishControl(d));
       return li;
@@ -721,6 +743,7 @@
       const menu = await call(`/api/restaurants/${id}/menu`);
       currentMenu = { id, name: menu.name, is_open: menu.is_open, dishes: menu.dishes };
       const shop = restaurants.find((r) => r.id === id);
+      $('#hidden-note').textContent = menu.hidden ? `${menu.hidden} dishes are hidden because of your diet and allergies.` : '';
       $('#title').replaceChildren(make('span', menu.name, 'shop-name'),
         ...(shop ? [make('span', `\u2605 ${shop.rating}`, 'shop-rating')] : []),
         ...(menu.is_open ? [] : [make('span', 'Closed now', 'shut-label')]));
@@ -942,9 +965,10 @@
 
   // Food type chips. They only narrow what is shown; the diet rule stays on the server
   const types = new Set(); // empty means all
-  const wanted = (d) => !types.size || types.has(d.veg_type);
+  const isJain = (d) => d.veg_type === 'veg' && d.jain_friendly;
+  const wanted = (d) => types.has('jain') ? isJain(d) : !types.size || types.has(d.veg_type);
   const matchDishes = (q) => (dishes || [])
-    .filter(({ d }) => q.length > 1 && d.name.toLowerCase().includes(q) && wanted(d))
+    .filter(({ d }) => q.length > 1 && (d.name.toLowerCase().includes(q) || (q === 'jain' && isJain(d))) && wanted(d))
     .sort((a, b) => Number(b.d.rating) - Number(a.d.rating) || a.d.price - b.d.price);
 
   function dishRow({ d, r }) {
@@ -953,7 +977,7 @@
     b.type = 'button';
     b.innerHTML = `<i class="sr-ic">${icon(d.name)}</i><span class="sr-t"><strong></strong><small></small></span><span class="sr-r"><b></b><small></small></span>`;
     b.querySelector('strong').textContent = d.name;
-    b.querySelector('.sr-t small').replaceChildren(foodMark(d.veg_type)); // the restaurant is in the group heading
+    b.querySelector('.sr-t small').replaceChildren(marks(d)); // the restaurant is in the group heading
     b.querySelector('.sr-r b').textContent = `\u20b9${d.price}`;
     b.querySelector('.sr-r small').textContent = `dish \u2605 ${d.rating}`;
     b.onclick = async () => {
@@ -1068,7 +1092,26 @@
   });
 
   // ---------- budget, addresses, orders ----------
-  $('#budget-chip').onclick = () => { openPanel('#cart'); refreshCart(); setTimeout(() => $('#budget-input').focus(), 320); };
+  // quick edit right under the profile button
+  const budgetPop = (open) => { $('#budget-pop').hidden = !open; };
+  $('#budget-chip').onclick = () => {
+    const open = $('#budget-pop').hidden;
+    closePanels();
+    budgetPop(open);
+    if (open) { $('#budget-quick').value = budget || ''; $('#budget-quick').select(); }
+  };
+  $('#budget-pop').onsubmit = (e) => {
+    e.preventDefault();
+    const value = Number($('#budget-quick').value) || 0; // empty means no limit
+    cartTask(async () => {
+      await call('/api/me/budget', { budget: value }, 'PUT');
+      budgetPop(false);
+      useCart(await call('/api/cart'));
+      toast('Budget saved');
+    });
+  };
+  document.addEventListener('click', (e) => { if (!e.target.closest('#budget-pop, #budget-chip')) budgetPop(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') budgetPop(false); });
   $('#budget-input').onchange = () => cartTask(async () => {
     await call('/api/me/budget', { budget: Number($('#budget-input').value) || 0 }, 'PUT');
     useCart(await call('/api/cart'));
@@ -1139,22 +1182,28 @@
   $('#go-orders').onclick = openOrders;
 
   // ---------- food type chips, taste tags, search scroll ----------
+  const DIET_NOTE = { jain: 'Jain food only', veg: 'Veg food only', eggetarian: 'Veg and egg only', nonveg: 'All food types' };
   function showTypes(diet) {
-    const allowed = diet === 'nonveg' ? ['veg', 'egg', 'nonveg'] : diet === 'eggetarian' ? ['veg', 'egg'] : [];
+    const allowed = { nonveg: ['veg', 'egg', 'nonveg', 'jain'], eggetarian: ['veg', 'egg', 'jain'], veg: ['jain'] }[diet] ?? [];
+    $('#diet-note').textContent = DIET_NOTE[diet] ?? '';
     types.clear();
     const box = $('#types');
-    box.hidden = !allowed.length; // a veg or Jain user has nothing to choose
+    box.hidden = !allowed.length; // a Jain user has nothing to choose
     const paint = () => {
       for (const b of box.children) b.setAttribute('aria-pressed', b.dataset.type ? types.has(b.dataset.type) : !types.size);
     };
     box.replaceChildren(...['', ...allowed].map((t) => {
-      const b = make('button', t ? FOOD[t] : 'All', t);
+      const b = make('button', t === 'jain' ? 'Jain' : t ? FOOD[t] : 'All', t);
       b.type = 'button';
       b.dataset.type = t;
       b.onclick = () => {
         if (!t) types.clear();
-        else if (!types.delete(t)) types.add(t);
-        if (types.size === allowed.length) types.clear();
+        else if (!types.delete(t)) {
+          // Jain is stricter than the others, so it is chosen on its own
+          if (t === 'jain') types.clear(); else types.delete('jain');
+          types.add(t);
+        }
+        if (types.size === allowed.filter((a) => a !== 'jain').length && !types.has('jain')) types.clear();
         paint();
         if (types.size) loadDishes();
         listRestaurants();

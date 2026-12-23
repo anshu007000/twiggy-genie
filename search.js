@@ -52,6 +52,8 @@ export function menuFor(id, { city, diet, allergens }) {
   return {
     name: restaurant.name,
     is_open: restaurant.is_open,
+    // how many the diet and allergy rules removed, so the page can say so
+    hidden: dishes.filter((d) => d.restaurant_id === id && !allowed(d)).length,
     dishes: dishes.filter((d) => d.restaurant_id === id).filter(allowed)
       .filter((d) => !d.allergens.some((a) => allergens.includes(a))),
   };
