@@ -4,25 +4,32 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { setup, query, close } from './db.js';
 import { restaurants, dishes, isSafe } from './search.js';
-import { chat, ask, isYes, tighten, openChat, saveChat, startNewChat, listChats, reopenChat, deleteChat } from './genie.js';
+import { chat, ask, isYes, tighten, pickThree, saidAmount, noMatch, onlyLooking, openChat, fixSpelling, addCommand, isHinglish, saveChat, startNewChat, listChats, reopenChat, deleteChat } from './genie.js';
 
 let replies = []; // what the fake AI answers next, in order
 let asked = 0;
+let models = [];
 const isObject = (s) => { try { return JSON.parse(s)?.constructor === Object; } catch { return false; } };
 const fake = createServer(async (req, res) => {
   let body = '';
   for await (const part of req) body += part;
+  models.push(JSON.parse(body).model);
   const calls = (JSON.parse(body).messages ?? []).flatMap((m) => m.tool_calls ?? []);
   if (!calls.every((c) => isObject(c.function.arguments))) return res.writeHead(400).end('tool arguments must be a JSON object');
+  if (new Set(calls.map((c) => c.id)).size !== calls.length) return res.writeHead(400).end('messages[2].tool_calls[0]: duplicate tool ids');
   const next = replies[asked++];
   if (next === 'error') return res.writeHead(500).end('boom');
   if (next === 'silent') return; // never answers
+  if (next === 'nothing') {
+    res.writeHead(200);
+    return res.end(`data: ${JSON.stringify({ type: 'message-end', delta: { finish_reason: 'ERROR', error_type: 'NO_TOOL_CALL_OR_RESPONSE_GENERATED' } })}\n\n`);
+  }
   res.writeHead(200, { 'Content-Type': 'text/event-stream' });
   const send = (e) => res.write(`data: ${JSON.stringify(e)}\n\n`);
   send({ type: 'message-start' });
   if (next?.tool) {
     send({ type: 'tool-call-start', index: 0, delta: { message: { tool_calls:
-      { id: `c${asked}`, type: 'function', function: { name: next.tool, arguments: '' } } } } });
+      { id: '4', type: 'function', function: { name: next.tool, arguments: '' } } } } });
     send({ type: 'tool-call-delta', index: 0, delta: { message: { tool_calls:
       { function: { arguments: next.raw ?? JSON.stringify(next.args ?? {}) } } } } });
   } else if (next) {
@@ -81,7 +88,7 @@ test('chat words can only make the rules stricter', () => {
 test('an allergen said in chat blocks the dish', async () => {
   const user = await makeUser();
   const bad = dishes.find((d) => d.restaurant_id === shop.id && d.allergens.includes('dairy'));
-  const events = await say(user, 'something without dairy', [{ tool: 'add_to_cart', args: { restaurantId: shop.id, dishId: bad.id } }, 'Sorry']);
+  const events = await say(user, 'add something without dairy', [{ tool: 'add_to_cart', args: { restaurantId: shop.id, dishId: bad.id } }, 'Sorry']);
   assert.match(events.find((e) => e.type === 'tool').note, /UNSAFE/);
 });
 
@@ -148,14 +155,203 @@ test('a tool call with no details does not break the chat', async () => {
   }
 });
 
-test('retry carries on without repeating a finished step', async () => {
+test('after a finished step, a failing model still gives an answer and repeats nothing', async () => {
   const user = await makeUser();
-  await assert.rejects(say(user, 'add one', [add, ...Array(5).fill('error')]));
+  const events = await say(user, 'add one', [add, ...Array(5).fill('error')]);
+  assert.match(events.at(-1).text, /Added to your cart/);
+  const after = await openChat(user);
+  assert.equal(after.cart.items[0].quantity, 1);
+  assert.equal(after.canRetry, false);
+});
+
+test('retry after a failed reply does the work once', async () => {
+  const user = await makeUser();
+  await assert.rejects(say(user, 'add one', Array(5).fill('error')));
   assert.equal((await openChat(user)).canRetry, true);
-  replies = ['Added']; asked = 0;
+  replies = [add, 'Added']; asked = 0;
   await chat(user, '', () => {}, new AbortController().signal, true);
   const after = await openChat(user);
   assert.equal(after.cart.items[0].quantity, 1);
   assert.deepEqual(after.view.map((e) => e.type), ['user', 'tool', 'bot']);
-  assert.equal(after.canRetry, false);
+});
+
+test('the three suggestions: top rated, cheapest and best value', () => {
+  const list = [{ n: 'a', price: 289, rating: 4.5 }, { n: 'b', price: 239, rating: 4.4 }, { n: 'c', price: 120, rating: 3.6 }, { n: 'd', price: 300, rating: 4.0 }];
+  const p = pickThree(list);
+  assert.deepEqual([p.best_rated.n, p.cheapest.n, p.best_value.n], ['a', 'c', 'b']);
+});
+
+test('a search fills the dish board with safe dishes, and it survives a refresh', async () => {
+  const user = await makeUser();
+  const events = await say(user, 'something spicy under 300, no peanuts',
+    [{ tool: 'search_restaurants', args: { minSpice: 3, maxPrice: 300 } }, 'Which one?']);
+  const shown = events.find((e) => e.type === 'board').board.shops.flatMap((s) => s.dishes);
+  assert.ok(shown.length && shown.every((d) => d.price <= 300 && d.spice_level >= 3));
+  assert.ok(shown.every((d) => !dishes.find((x) => x.id === d.id).allergens.includes('peanut')));
+  assert.ok(shown.some((d) => d.tags));
+  assert.equal((await openChat(user)).board.shops.length > 0, true);
+});
+
+test('the amount said in chat is read, and minutes are not money', () => {
+  for (const [text, n] of [['spicy under 300', 300], ['below Rs. 250 please', 250], ['300 ke andar kuch', 300], ['my budget is 1,200', 1200], ['500 rupees tak', 500]])
+    assert.equal(saidAmount(text), n, text);
+  for (const text of ['in under 30 minutes', 'within 120 min', 'make it 2', 'add the cheapest']) assert.equal(saidAmount(text), null, text);
+});
+
+test('asking above the saved budget uses the asked amount, suggests in range and warns once', async () => {
+  const user = { ...(await makeUser()), budget: 200 };
+  const search = { tool: 'search_restaurants', args: { maxPrice: 200 } };
+  const events = await say(user, 'something under 300', [search, 'Which one?']);
+  const shown = events.find((e) => e.type === 'board').board.shops.flatMap((s) => s.dishes);
+  assert.ok(shown.every((d) => d.price >= 200 && d.price <= 300), 'in range');
+  assert.ok(!shown.some((d) => d.tags?.includes('💸 Cheapest')));
+  assert.deepEqual(events.at(-1), { type: 'budget', amount: 300, budget: 200 });
+  const cheap = await say(user, 'show cheaper ones', [search, 'ok']);
+  assert.ok(cheap.find((e) => e.type === 'board').board.shops.flatMap((s) => s.dishes).some((d) => d.price < 200));
+  assert.ok(!cheap.some((e) => e.type === 'budget'));
+});
+
+test('an empty search explains why, and a failing model still gets an answer', async () => {
+  assert.match(noMatch({ diet: 'nonveg', allergens: ['egg'] }, 'any egg dish?'), /egg allergy/);
+  const user = { ...(await makeUser()), allergens: ['egg'] };
+  const events = await say(user, 'any egg dish?',
+    [{ tool: 'search_restaurants', args: { dishQuery: 'egg curry zzz' } }, ...Array(5).fill('error')]);
+  assert.match(events.at(-1).text, /egg allergy/);
+  assert.equal((await openChat(user)).canRetry, false);
+});
+
+test('asking to see one dish near 300 shows one and does not add it', async () => {
+  assert.equal(saidAmount('give me a dish exactly near 300rs'), 300);
+  assert.ok(onlyLooking('give me a dish near 300'));
+  for (const t of ['add the cheapest', 'order something spicy', 'put the nearest dish around 300 in my cart', 'yes'])
+    assert.ok(!onlyLooking(t), t);
+  const user = await makeUser();
+  const events = await say(user, 'give me a dish near 300',
+    [{ tool: 'search_restaurants' }, add, 'Shall I add it?']);
+  const shown = events.find((e) => e.type === 'board').board.shops.flatMap((s) => s.dishes);
+  assert.ok(shown.every((d) => d.price >= 255 && d.price <= 345));
+  const tagged = shown.filter((d) => d.tags);
+  assert.equal(tagged.length, 1);
+  assert.equal(Math.abs(tagged[0].price - 300), Math.min(...shown.map((d) => Math.abs(d.price - 300))));
+  assert.ok(!events.some((e) => e.name === 'add_to_cart'));
+  assert.equal((await openChat(user)).cart.items.length, 0);
+  await say(user, 'yes', [add, 'Added']);
+  assert.equal((await openChat(user)).cart.items.length, 1);
+});
+
+test('clear my cart works without calling the AI', async () => {
+  const user = await makeUser();
+  await say(user, 'add one', [add, 'ok']);
+  const events = await say(user, 'main cart clear kar do', []);
+  assert.equal(asked, 0);
+  assert.equal(events.find((e) => e.type === 'cart').cart.items.length, 0);
+});
+
+test('an empty AI reply after a finished step is not retried, and dashes are removed', async () => {
+  const user = await makeUser();
+  const events = await say(user, 'add one', [add, 'nothing']);
+  assert.equal(asked, 2);
+  assert.match(events.at(-1).text, /Added to your cart/);
+  const next = await say(user, 'thanks', ['You are welcome \u2014 enjoy']);
+  assert.equal(next.at(-1).text, 'You are welcome, enjoy');
+});
+
+test('a clear order with spelling mistakes needs no AI', async () => {
+  assert.equal(fixSpelling('panner tokka salad'), 'paneer tikka salad');
+  assert.deepEqual(addCommand('put 10 of panner tokka salad in cart'), { quantity: 10, name: 'panner tokka salad' });
+  assert.deepEqual(addCommand('put 1 in cart then'), { quantity: 1, name: '' });
+  for (const t of ['add something spicy', 'put the nearest dish around 300 in cart', 'show my cart']) assert.equal(addCommand(t), null, t);
+  assert.equal(fixSpelling('cheapest dish under price 300'), 'cheapest dish under price'); // not "fish" or "rice"
+  const user = await makeUser();
+  user.city = 'Mumbai';
+  const events = await say(user, 'put 2 panner tokka salad in cart', []);
+  assert.equal(asked, 0);
+  const [line] = events.find((e) => e.type === 'cart').cart.items;
+  assert.match(line.name, /^Paneer Tikka Salad/);
+  assert.equal(line.quantity, 2);
+  assert.match(events.at(-1).text, /^Added/);
+  // a dish the city does not have is said plainly, still without the AI
+  user.city = 'Pune';
+  const none = await say(user, 'put 1 panner tikka salad in cart', []);
+  assert.equal(asked, 0);
+  assert.match(none.at(-1).text, /no open shop in Pune/i);
+});
+
+test('"put 1 in cart then" adds the dish that was just suggested', async () => {
+  const user = await makeUser();
+  await say(user, 'show me something under 300', [{ tool: 'search_restaurants' }, 'Here are some']);
+  const events = await say(user, 'put 1 in cart then', []);
+  assert.equal(asked, 0);
+  assert.equal(events.find((e) => e.type === 'cart').cart.items[0].quantity, 1);
+});
+
+test('when the model gives nothing, a backup model is tried, then the app searches itself', async () => {
+  const user = await makeUser();
+  models = [];
+  const events = await say(user, 'something spicy under 300', Array(12).fill('nothing'));
+  assert.ok(models.includes('command-a-03-2025'));
+  assert.ok(events.some((e) => e.type === 'board'));
+  assert.match(events.at(-1).text, /Which one/);
+});
+
+test('"add it" after two dishes were named asks which one', async () => {
+  const user = await makeUser();
+  const board = (await say(user, 'show me something under 300', [{ tool: 'search_restaurants' }, 'ok'])).find((e) => e.type === 'board').board;
+  const [a, b] = [...new Set(board.shops.flatMap((s) => s.dishes.map((d) => d.name)))];
+  await say(user, 'show me more', [`Try **${a}** or **${b}**`]);
+  const events = await say(user, 'put 1 in cart', []);
+  assert.equal(asked, 0);
+  assert.match(events.at(-1).text, /which one/i);
+});
+
+test('orders written in Hinglish or with mistakes are understood', () => {
+  const salad = { quantity: 10, name: 'paneer tikka salad combo' };
+  assert.deepEqual(addCommand('10 paneer tikka salad(combo) add kar do cart main'), salad);
+  assert.deepEqual(addCommand('cart mein 10 paneer tikka salad combo daal do'), salad);
+  assert.deepEqual(addCommand('bhai do plate paneer tika dal do'), { quantity: 2, name: 'paneer tika' });
+  assert.deepEqual(addCommand('ad 3 chiken biryani to crt pls'), { quantity: 3, name: 'chiken biryani' });
+  assert.deepEqual(addCommand('dal makhani add karo'), { quantity: 1, name: 'dal makhani' });
+  assert.deepEqual(addCommand('2 paneer tikka from urban darbar cart me'), { quantity: 2, name: 'paneer tikka', shop: 'urban darbar' });
+  for (const t of ['paneer mat add karo', 'kya add kar sakte ho', 'kuch spicy add karo', 'dal makhani dikhao', '2 biryani and 1 dosa add karo'])
+    assert.equal(addCommand(t), null, t);
+  assert.equal(fixSpelling('paneer tika briyani', 4), 'paneer tikka biryani');
+});
+
+test('allergies typed in Hinglish or wrongly are still caught', () => {
+  const read = (t) => tighten({ diet: 'nonveg', allergens: [] }, t, { allergens: new Set() }).allergens;
+  for (const t of ['mujhe peanut se allergy hai', 'im alergic to penuts', 'bina peanut ke kuch do', 'no peenut'])
+    assert.deepEqual(read(t), ['peanut'], t);
+  assert.deepEqual(read('diary allergy'), ['dairy']);
+});
+
+test('the app answers in the language of the user', async () => {
+  assert.equal(isHinglish('kuch spicy dikhao'), true);
+  assert.equal(isHinglish('show me something spicy', true), false);
+  assert.equal(isHinglish('ok', true), true);
+  const user = await makeUser();
+  user.city = 'Mumbai';
+  const events = await say(user, '10 paneer tikka salad(combo) add kar do cart main', []);
+  assert.equal(asked, 0);
+  assert.match(events.at(-1).text, /cart mein daal diya/);
+  assert.match((await say(user, '2 biryani aur 1 dosa chahiye', Array(12).fill('nothing'))).at(-1).text, /Kaunsa|nahi/);
+});
+
+test('a chat where the AI reused a call id keeps working', async () => {
+  const user = await makeUser();
+  await say(user, 'show me biryani', [{ tool: 'search_restaurants' }, 'one']);
+  await say(user, 'show me dosa', [{ tool: 'search_restaurants' }, 'two']);
+  const events = await say(user, 'show me more', ['three']);
+  assert.equal(asked, 1);
+  assert.equal(events.at(-1).text, 'three');
+});
+
+test('after "which one?" the dish name alone is enough, and the count is kept', async () => {
+  const user = await makeUser();
+  user.city = 'Mumbai';
+  const asks = await say(user, 'add 3 biryani to cart', []);
+  assert.equal(asked, 0);
+  const name = asks.at(-1).text.match(/\*\*(.+?)\*\*/)[1];
+  const events = await say(user, name.toLowerCase(), []);
+  assert.equal(asked, 0);
+  assert.equal(events.find((e) => e.type === 'cart').cart.items[0].quantity, 3);
 });

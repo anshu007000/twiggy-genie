@@ -5,7 +5,7 @@ import { query, transaction } from './db.js';
 import { viewCart, CartError } from './cart.js';
 
 export const CONFIRM_ABOVE = 2000; // bigger bills need a second yes
-export const DELIVERY_FEE = 49; // flat for now, distance pricing can come later
+export const DELIVERY_FEE = 49; // for each restaurant in the order
 const MINUTES = 10;
 
 // The bill is worked out here only. GST: 5% on food, 18% on delivery, whole rupees
@@ -21,15 +21,17 @@ async function buildBill(user, db, addressId = null) {
   if (!cart.items.length) throw new CartError(400, 'EMPTY_CART', 'Your cart is empty');
   const bad = cart.items.find((i) => i.problem);
   if (bad) throw new CartError(400, 'CANNOT_ORDER', bad.problem);
-  const gst = Math.round(cart.subtotal * 0.05) + Math.round(DELIVERY_FEE * 0.18);
+  const deliveryFee = DELIVERY_FEE * cart.restaurants.length;
+  const gst = Math.round(cart.subtotal * 0.05) + Math.round(deliveryFee * 0.18);
   return {
     restaurant: cart.restaurant,
-    items: cart.items.map(({ dishId, name, price, quantity, lineTotal }) =>
-      ({ dishId, name, price, quantity, lineTotal })),
+    restaurants: cart.restaurants,
+    items: cart.items.map(({ dishId, name, restaurantId, restaurant, price, quantity, lineTotal }) =>
+      ({ dishId, name, restaurantId, restaurant, price, quantity, lineTotal })),
     subtotal: cart.subtotal,
-    deliveryFee: DELIVERY_FEE,
+    deliveryFee,
     gst,
-    total: cart.subtotal + DELIVERY_FEE + gst,
+    total: cart.subtotal + deliveryFee + gst,
     address,
     addressId,
     city: user.city,

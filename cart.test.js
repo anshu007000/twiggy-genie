@@ -58,12 +58,14 @@ test('quantity stays from 1 to 20', async () => {
   await assert.rejects(add(user, dish), code('BAD_QUANTITY'));
 });
 
-test('second restaurant needs replace', async () => {
+test('a cart can hold two restaurants, and replace starts again', async () => {
   const user = await makeUser('nonveg', []);
   await add(user, pick(user, open[0]));
   const other = pick(user, open[1]);
-  await assert.rejects(add(user, other), code('DIFFERENT_RESTAURANT'));
-  const cart = await add(user, other, { replace: true });
+  const both = await add(user, other);
+  assert.equal(both.items.length, 2);
+  assert.equal(both.restaurants.length, 2);
+  const cart = await add(user, other, { replace: true, quantity: 1 });
   assert.deepEqual(cart.items.map((i) => i.dishId), [other.id]);
   assert.equal(cart.subtotal, other.price);
 });

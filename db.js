@@ -54,7 +54,7 @@ export const setup = () => query(`
     expires_at TIMESTAMPTZ NOT NULL
   );
   ALTER TABLE codes ADD COLUMN IF NOT EXISTS purpose TEXT NOT NULL DEFAULT 'login';
-  -- One cart per user, so a cart can only ever hold one restaurant
+  -- One cart per user. restaurant_id is the first shop; each dish knows its own shop
   CREATE TABLE IF NOT EXISTS carts (
     user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
     restaurant_id TEXT NOT NULL,

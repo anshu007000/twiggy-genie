@@ -32,28 +32,36 @@ function blocked(user, dish, restaurant) {
   return null;
 }
 
-// Prices and names come from the dataset. Descriptions are never included
+// Prices and names come from the dataset. Descriptions are never included.
+// A cart can hold dishes from several restaurants; each dish knows its own
 export async function viewCart(user, db = { query }) {
   const { rows } = await db.query(
-    `SELECT c.restaurant_id, i.dish_id, i.quantity FROM carts c
+    `SELECT i.dish_id, i.quantity FROM carts c
      JOIN cart_items i ON i.user_id = c.user_id
      WHERE c.user_id = $1 ORDER BY i.dish_id`, [user.id]);
-  const restaurant = rows[0] && findRestaurant(rows[0].restaurant_id);
 
   const items = rows.map(({ dish_id, quantity }) => {
     const dish = findDish(dish_id);
+    const restaurant = findRestaurant(dish?.restaurant_id);
     const price = dish?.price ?? 0;
     return {
       dishId: dish_id, name: dish?.name ?? 'Unavailable dish', veg_type: dish?.veg_type ?? '',
+      restaurantId: restaurant?.id ?? '', restaurant: restaurant?.name ?? '',
       price, quantity, lineTotal: price * quantity,
       // checked again here because the profile may have changed after adding
       problem: blocked(user, dish, restaurant)?.message ?? null,
     };
   });
+  const shops = [...new Set(items.map((i) => i.restaurantId))].map(findRestaurant).filter(Boolean)
+    .map(({ id, name, is_open }) => ({ id, name, is_open }));
   const subtotal = items.reduce((sum, i) => sum + i.lineTotal, 0);
   return {
-    restaurant: restaurant ? { id: restaurant.id, name: restaurant.name, is_open: restaurant.is_open } : null,
-    items, subtotal,
+    // "restaurant" is the one-line summary, "restaurants" the full list
+    restaurant: shops.length
+      ? { id: shops[0].id, name: shops.map((r) => r.name).join(' + '), is_open: shops.every((r) => r.is_open) } : null,
+    restaurants: shops,
+    items: items.sort((a, b) => a.restaurantId.localeCompare(b.restaurantId)),
+    subtotal,
     budget: user.budget,
     overBudgetBy: user.budget > 0 ? Math.max(0, subtotal - user.budget) : 0, // 0 = no budget
     canOrder: items.length > 0 && items.every((i) => !i.problem),
@@ -67,12 +75,8 @@ export async function addItem(user, { restaurantId, dishId, quantity = 1, replac
   if (problem) throw problem;
 
   await transaction(user.id, async (db) => {
-    const cart = (await db.query('SELECT restaurant_id FROM carts WHERE user_id = $1', [user.id])).rows[0];
-    if (cart && cart.restaurant_id !== restaurantId) {
-      if (replace !== true) throw new CartError(409, 'DIFFERENT_RESTAURANT',
-        `Your cart has items from ${findRestaurant(cart.restaurant_id)?.name ?? 'another restaurant'}`);
-      await db.query('DELETE FROM carts WHERE user_id = $1', [user.id]); // items go with it
-    }
+    // replace = start the cart again, only when the user asks for that
+    if (replace === true) await db.query('DELETE FROM carts WHERE user_id = $1', [user.id]); // items go with it
     await db.query(`INSERT INTO carts (user_id, restaurant_id) VALUES ($1, $2)
       ON CONFLICT (user_id) DO UPDATE SET updated_at = now()`, [user.id, restaurantId]);
     const line = (await db.query('SELECT quantity FROM cart_items WHERE user_id = $1 AND dish_id = $2',
@@ -88,13 +92,13 @@ export async function addItem(user, { restaurantId, dishId, quantity = 1, replac
 export async function setQuantity(user, dishId, quantity) {
   checkQuantity(quantity);
   await transaction(user.id, async (db) => {
-    const line = (await db.query(`SELECT i.quantity, c.restaurant_id FROM cart_items i
-      JOIN carts c ON c.user_id = i.user_id WHERE i.user_id = $1 AND i.dish_id = $2`,
+    const line = (await db.query('SELECT quantity FROM cart_items WHERE user_id = $1 AND dish_id = $2',
       [user.id, dishId])).rows[0];
     if (!line) throw new CartError(404, 'NOT_IN_CART', 'That dish is not in your cart');
     // reducing is always fine, adding more must pass every rule again
     if (quantity > line.quantity) {
-      const problem = blocked(user, findDish(dishId), findRestaurant(line.restaurant_id));
+      const dish = findDish(dishId);
+      const problem = blocked(user, dish, findRestaurant(dish?.restaurant_id));
       if (problem) throw problem;
     }
     await db.query('UPDATE cart_items SET quantity = $3 WHERE user_id = $1 AND dish_id = $2',
@@ -107,7 +111,7 @@ export async function removeItem(user, dishId) {
   await transaction(user.id, async (db) => {
     const gone = await db.query('DELETE FROM cart_items WHERE user_id = $1 AND dish_id = $2', [user.id, dishId]);
     if (!gone.rowCount) throw new CartError(404, 'NOT_IN_CART', 'That dish is not in your cart');
-    // an empty cart is deleted, so another restaurant can be chosen
+    // an empty cart is deleted
     await db.query(`DELETE FROM carts WHERE user_id = $1
       AND NOT EXISTS (SELECT 1 FROM cart_items WHERE user_id = $1)`, [user.id]);
   });

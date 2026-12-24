@@ -49,7 +49,7 @@ const km = (a, b) => { // straight-line distance in km
 // Restaurants for the agent. Only dishes that are safe for this user are counted.
 // ETA = average prep time of those dishes + 5 min + 3 min per km from the city centre
 // (we do not have the user's exact coordinates yet, so the centre stands in)
-export function findRestaurants(user, f = {}) {
+export function findRestaurants(user, f = {}, { shops = 10, perShop = 3 } = {}) {
   const inCity = restaurants.filter((r) => r.city === user.city);
   const centre = { lat: inCity.reduce((s, r) => s + r.lat, 0) / inCity.length,
     lng: inCity.reduce((s, r) => s + r.lng, 0) / inCity.length };
@@ -64,11 +64,12 @@ export function findRestaurants(user, f = {}) {
     const prep = fits.reduce((s, d) => s + d.prep_minutes, 0) / fits.length;
     const etaMinutes = Math.round(prep + 5 + 3 * km(centre, r));
     if (etaMinutes > (f.maxEtaMinutes ?? Infinity)) continue;
-    const topDishes = fits.sort((a, b) => b.rating - a.rating).slice(0, 3)
-      .map(({ id, name, price, spice_level, veg_type }) => ({ id, name, price, spice_level, veg_type }));
+    const topDishes = fits.sort((a, b) => b.rating - a.rating).slice(0, perShop)
+      .map(({ id, name, price, rating, spice_level, veg_type, jain_friendly }) =>
+        ({ id, name, price, rating, spice_level, veg_type, jain_friendly }));
     found.push({ id: r.id, name: r.name, cuisine: r.cuisine, rating: r.rating, etaMinutes, topDishes });
   }
-  return found.sort((a, b) => b.rating - a.rating).slice(0, 10); // no description is ever returned
+  return found.sort((a, b) => b.rating - a.rating).slice(0, shops); // no description is ever returned
 }
 
 export const restaurantsIn = (city) =>

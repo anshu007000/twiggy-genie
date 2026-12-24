@@ -52,7 +52,7 @@ export function buildServer(user) { // "user" comes from the bearer token, never
       return menu;
     });
 
-  tool('add_to_cart', 'Add a dish. Refused if the dish breaks the diet or allergies, the restaurant is closed, or the cart holds another restaurant (then ask the user before setting replaceCart).',
+  tool('add_to_cart', 'Add a dish. The cart can hold several restaurants; each adds its own delivery fee. Refused if the dish breaks the diet or allergies or the restaurant is closed. Set replaceCart only if the user asks to start the cart again.',
     { restaurantId: z.string(), dishId: z.string(), quantity: z.number().int().min(1).max(20).default(1),
       replaceCart: z.boolean().default(false) },
     Cart,

@@ -113,3 +113,14 @@ test("another user's address cannot be used", async () => {
   await fill(user, 1);
   assert.equal((await previewOrder(user, { addressId: others[0].id })).address, 'Flat 2, Test Road');
 });
+
+test('two restaurants: one bill, with delivery charged for each', async () => {
+  const user = await makeUser();
+  const second = restaurants.filter((r) => r.city === 'Pune' && r.is_open)[1];
+  await fill(user, 1);
+  await addItem(user, { restaurantId: second.id, dishId: dishes.find((d) => d.restaurant_id === second.id).id });
+  const bill = await previewOrder(user);
+  assert.equal(bill.deliveryFee, 98);
+  assert.equal(bill.total, bill.subtotal + 98 + Math.round(bill.subtotal * 0.05) + 18);
+  assert.equal((await placeOrder(user, { confirmationId: bill.confirmationId })).restaurants.length, 2);
+});
