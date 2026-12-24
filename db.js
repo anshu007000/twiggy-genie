@@ -82,6 +82,17 @@ export const setup = () => query(`
     status TEXT NOT NULL DEFAULT 'PLACED',
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
   );
+  -- Genie chats. One open chat per user survives a refresh; saved ones are kept as history
+  CREATE TABLE IF NOT EXISTS chats (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    data JSONB NOT NULL,
+    saved BOOLEAN NOT NULL DEFAULT false,
+    active BOOLEAN NOT NULL DEFAULT true,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS one_open_chat ON chats (user_id) WHERE active;
   -- Extra addresses. The default one stays in users.address
   CREATE TABLE IF NOT EXISTS addresses (
     id SERIAL PRIMARY KEY,

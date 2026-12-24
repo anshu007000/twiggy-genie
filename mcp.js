@@ -4,7 +4,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
 import { findRestaurants, menuFor } from './search.js';
-import { viewCart, addItem, CartError } from './cart.js';
+import { viewCart, addItem, setQuantity, removeItem, CartError } from './cart.js';
 import { previewOrder, placeOrder, trackOrder, cancelOrder } from './order.js';
 
 const Dish = z.object({ id: z.string(), name: z.string(), price: z.number() }).passthrough();
@@ -58,6 +58,11 @@ export function buildServer(user) { // "user" comes from the bearer token, never
     Cart,
     async ({ restaurantId, dishId, quantity, replaceCart }) =>
       addItem(user, { restaurantId, dishId, quantity, replace: replaceCart }));
+
+  tool('update_cart_item', 'Set how many of a dish already in the cart. Quantity 0 removes it.',
+    { dishId: z.string(), quantity: z.number().int().min(0).max(20) },
+    Cart,
+    async ({ dishId, quantity }) => (quantity ? setQuantity(user, dishId, quantity) : removeItem(user, dishId)));
 
   tool('view_cart', 'Show the cart with totals and whether it is over the user\'s budget.', {}, Cart, () => viewCart(user));
 

@@ -416,6 +416,30 @@
   #diet-line { margin: 0 0 .6rem; text-align: right; }
   #types button.jain[aria-pressed=true] { border-color: #ffd479; background: #ffd47933; }
   #types button.jain { color: #fff; }
+  /* Genie chat */
+  #genie .chat { min-height: 0; max-height: 100%; gap: .6rem; text-align: left; }
+  .g-top { display: flex; justify-content: space-between; gap: .5rem; }
+  .g-top button, #g-form button { width: auto; margin: 0; }
+  .g-top span { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .4rem; }
+  .g-top button { padding: .45rem .8rem; font-size: .85rem; }
+  .g-row { display: flex; gap: .4rem; align-items: center; }
+  .g-row button { width: auto; margin: 0; padding: .4rem .8rem; font-size: .85rem; }
+  .g-row .g-title { flex: 1; min-width: 0; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #g-log { flex: 1; min-height: 12rem; overflow-y: auto; display: flex; flex-direction: column; gap: .5rem; }
+  .g-hello { display: flex; gap: .7rem; align-items: center; }
+  .g-hello img { width: 3.5rem; height: 3.5rem; border-radius: 50%; object-fit: cover; }
+  .g-msg { padding: .6rem .9rem; border-radius: 1rem; max-width: 90%; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .g-user { align-self: flex-end; background: var(--pink); }
+  .g-bot { align-self: flex-start; background: #ffffff17; }
+  .g-bad { align-self: center; background: #5a1526; }
+  .g-step { font-size: .75rem; color: var(--muted); border-left: 2px solid var(--line); padding-left: .6rem; }
+  .g-bill { background: #ffffff0f; border: 1px solid var(--pink); border-radius: 1rem; padding: .7rem .9rem; }
+  .g-bill button { width: auto; display: inline-block; margin: .5rem .5rem 0 0; }
+  #g-cart { background: #00000040; border-radius: 1rem; padding: .5rem .9rem; max-height: 9rem; overflow-y: auto; flex: none; }
+  #g-cart ul { margin: .3rem 0 0; font-size: .85rem; }
+  #g-form { display: flex; gap: .5rem; margin: 0; }
+  #g-form input { flex: 1; min-width: 0; margin: 0; max-width: none; }
+  @media (min-width: 801px) { .g-top { margin-top: 1.5rem; } } /* clear of the budget tag */
 </style>
 <main>
 <h1>Twiggy Genie</h1>
@@ -569,9 +593,12 @@
   </div>
   <div id="genie" hidden>
     <div class="chat">
-    <button class="back">← Back</button>
-    <div class="bubble"><img src="img/cat.jpg" alt="Genie the cat"><p>Hi! I'm Genie. Chat ordering isn't connected yet. Soon you can ask for “something spicy under ₹300, no peanuts”.</p></div>
-    <input placeholder="Chat is coming soon" disabled>
+    <div class="g-top"><button class="back">← Back</button><span><button type="button" id="g-list">My chats</button><button type="button" id="g-save">Save</button><button type="button" id="g-new">New chat</button></span></div>
+    <div id="g-log" aria-live="polite">
+      <div class="g-hello"><img src="img/cat.jpg" alt="Genie the cat"><p>Hi! I'm Genie. Try “something spicy under ₹300, no peanuts”.</p></div>
+    </div>
+    <details id="g-cart" hidden open><summary></summary><ul></ul></details>
+    <form id="g-form"><input id="g-text" placeholder="Tell Genie what you want" maxlength="500" autocomplete="off" aria-label="Message Genie"><button id="g-send">Send</button></form>
     </div>
   </div>
   <div id="menu" hidden>
@@ -629,6 +656,7 @@
   let restaurants = [];
 
   const tab = (id) => {
+    sessionStorage.setItem('page', id);
     for (const t of ['home', 'menu', 'profile', 'genie', 'checkout-page', 'orders-page', 'address-page']) $('#' + t).hidden = t !== id;
     $('#go-home').toggleAttribute('aria-current', id === 'home' || id === 'menu');
     $('#go-genie').toggleAttribute('aria-current', id === 'genie');
@@ -751,6 +779,7 @@
       renderDishes();
       say(menu.dishes.length ? '' : 'Nothing here matches your diet and allergies.');
       tab('menu');
+      sessionStorage.setItem('menu', id);
       scrollTo(0, 0);
     } catch (err) { say(err.message); }
   }
@@ -811,6 +840,191 @@
   $('#all').onclick = () => $('#categories button').click();
   $('#browse').onclick = () => $('#categories').scrollIntoView({ behavior: 'smooth' });
 
+
+  // ---------- Genie chat ----------
+  let gBusy = false;
+  let gSaved = false;
+  const gDown = () => { $('#g-log').scrollTop = $('#g-log').scrollHeight; };
+  const gAdd = (node) => { $('#g-log').append(node); gDown(); return node; };
+  const gClear = () => $('#g-log').replaceChildren($('#g-log .g-hello'));
+
+  // **words** become bold. Built from text nodes, so nothing in a reply can run as HTML
+  const gRich = (node, raw) => node.replaceChildren(...raw.split(/\*\*(.+?)\*\*/g)
+    .map((part, i) => (i % 2 ? make('strong', part) : document.createTextNode(part))));
+
+  function gCart(data) {
+    useCart(data);
+    const box = $('#g-cart');
+    box.hidden = !data.items.length;
+    box.querySelector('summary').textContent = `Cart · ${money(data.subtotal)}${data.restaurant ? ' · ' + data.restaurant.name : ''}`;
+    box.querySelector('ul').replaceChildren(...data.items.map((i) => make('li', `${i.quantity} × ${i.name} — ${money(i.lineTotal)}`)));
+  }
+
+  function gButton(label, onclick, className = '') {
+    const btn = make('button', label, className);
+    btn.type = 'button';
+    btn.onclick = onclick;
+    return btn;
+  }
+
+  function gBill(b, canConfirm) {
+    const card = make('div', '', 'g-bill');
+    card.append(make('strong', `Bill from ${b.restaurant.name}`),
+      ...b.items.map((i) => make('div', `${i.quantity} × ${i.name} — ${money(i.lineTotal)}`)),
+      make('div', `Delivery ${money(b.deliveryFee)} · GST ${money(b.gst)}`),
+      make('strong', `Total ${money(b.total)}`),
+      ...(b.overBudgetBy ? [make('div', `${money(b.overBudgetBy)} over your budget`)] : []));
+    if (canConfirm) {
+      const actions = make('div', '', 'g-actions');
+      actions.append(gButton('Yes, place order', () => gSend('yes')), gButton('No', () => gSend('no')));
+      card.append(actions);
+    }
+    gAdd(card);
+  }
+
+  // one saved or live item of the chat
+  function gShow(e, canConfirm = true) {
+    if (e.type === 'user') gAdd(make('div', e.text, 'g-msg g-user'));
+    else if (e.type === 'bot') gRich(gAdd(make('div', '', 'g-msg g-bot')), e.text);
+    else if (e.type === 'tool') gAdd(make('div', `${e.ok ? '✓' : '✕'} ${e.name}: ${e.note}`, 'g-step'));
+    else if (e.type === 'bill') gBill(e.bill, canConfirm);
+    else if (e.type === 'order') gAdd(make('div', `Order placed ✅ ${money(e.order.total)}. See My orders to track it.`, 'g-bill'));
+    else if (e.type === 'error') gAdd(make('div', e.text, 'g-msg g-bad'));
+  }
+
+  const gRetry = () => {
+    const box = make('div', '', 'g-row g-again');
+    box.append(gButton('↻ Retry', () => gSend('', true)));
+    gAdd(box);
+  };
+
+  // Puts the open chat back on screen, after a refresh or when a saved one is opened
+  async function gLoad() {
+    if (gBusy) return;
+    const data = await call('/api/genie/chat');
+    gSaved = data.saved;
+    $('#g-save').textContent = gSaved ? 'Saved ✓' : 'Save';
+    gClear();
+    const lastBill = data.view.findLast((e) => e.type === 'bill');
+    for (const e of data.view) gShow(e, data.canConfirm && e === lastBill);
+    if (data.canRetry) gRetry();
+    gCart(data.cart);
+    gDown();
+    if (data.busy) {
+      gAdd(make('div', 'Genie is still answering…', 'g-step'));
+      setTimeout(() => gLoad().catch(() => {}), 2000);
+    }
+  }
+
+  async function gSend(text, retry = false) {
+    if (gBusy || (!text && !retry)) return;
+    gBusy = true;
+    $('#g-send').disabled = true;
+    $('#g-log').querySelectorAll('.g-actions, .g-ask').forEach((n) => n.remove()); // old bills cannot be confirmed
+    $('#g-log').querySelectorAll('.g-again').forEach((n) => n.remove());
+    if (retry) $('#g-log').querySelectorAll('.g-bad').forEach((n) => n.remove());
+    else gAdd(make('div', text, 'g-msg g-user'));
+    const thinking = gAdd(make('div', 'Genie is thinking…', 'g-step'));
+    let bubble = null;
+    let raw = '';
+    try {
+      const res = await fetch('/api/genie/chat', { method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token')}` },
+        body: JSON.stringify(retry ? { retry: true } : { message: text }) });
+      if (!res.ok) throw new Error((await res.json()).error);
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const parts = buffer.split('\n\n');
+        buffer = parts.pop();
+        for (const part of parts) {
+          const e = JSON.parse(part.slice(6));
+          if (e.type === 'retry') thinking.textContent = `Trying again (${e.attempt} of ${e.of})…`;
+          else if (e.type === 'text') {
+            if (!bubble) { bubble = gAdd(make('div', '', 'g-msg g-bot')); raw = ''; }
+            raw += e.text;
+            gRich(bubble, raw);
+            gDown();
+          } else if (e.type === 'reset') { bubble?.remove(); bubble = null; }
+          else if (e.type === 'cart') gCart(e.cart);
+          else { bubble = null; gShow(e); if (e.retry) gRetry(); }
+        }
+      }
+    } catch (err) {
+      gAdd(make('div', err.message, 'g-msg g-bad'));
+      const box = make('div', '', 'g-row g-again');
+      box.append(gButton('↻ Reload chat', () => gLoad().catch((e) => toast(e.message))));
+      gAdd(box);
+    }
+    thinking.remove();
+    gBusy = false;
+    $('#g-send').disabled = false;
+  }
+
+  $('#g-form').onsubmit = (e) => {
+    e.preventDefault();
+    if (gBusy) return;
+    const text = $('#g-text').value.trim();
+    $('#g-text').value = '';
+    gSend(text);
+  };
+
+  // Runs "New chat" or "Open". An unsaved chat is only dropped if the user says so
+  async function gLeave(url) {
+    try {
+      await call(url, {});
+    } catch (err) {
+      if (err.code !== 'UNSAVED') return toast(err.message);
+      const box = make('div', '', 'g-bill g-ask');
+      const go = (save) => async () => {
+        try {
+          if (save) await call('/api/genie/save', {});
+          await call(url, { discard: !save });
+          await gLoad();
+        } catch (e) { toast(e.message); }
+      };
+      box.append(make('div', 'This chat is not saved. What should I do with it?'),
+        gButton('Save it', go(true)), gButton('Delete it', go(false)), gButton('Cancel', () => box.remove()));
+      $('#g-log').querySelectorAll('.g-ask').forEach((n) => n.remove());
+      return gAdd(box);
+    }
+    await gLoad();
+  }
+
+  async function gList() {
+    const chats = await call('/api/genie/chats');
+    gClear();
+    gAdd(gButton('← Back to chat', () => gLoad()));
+    if (!chats.length) gAdd(make('div', 'No saved chats yet. Press Save to keep one.', 'g-step'));
+    for (const c of chats) {
+      const row = make('div', '', 'g-row');
+      const when = new Date(c.updated_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+      row.append(gButton(`${c.title} · ${when}`, () => gLeave(`/api/genie/chats/${c.id}/open`), 'g-title'),
+        gButton('Delete', async () => {
+          if (!confirm('Delete this saved chat for good?')) return;
+          await call(`/api/genie/chats/${c.id}`, null, 'DELETE').catch((e) => toast(e.message));
+          gList();
+        }));
+      gAdd(row);
+    }
+    $('#g-log').scrollTop = 0;
+  }
+
+  $('#g-list').onclick = () => { if (!gBusy) gList().catch((e) => toast(e.message)); };
+  $('#g-new').onclick = () => { if (!gBusy) gLeave('/api/genie/new'); };
+  $('#g-save').onclick = async () => {
+    if (gBusy) return;
+    try {
+      await call('/api/genie/save', {});
+      gSaved = true;
+      $('#g-save').textContent = 'Saved ✓';
+      toast('Chat saved. Find it in My chats.');
+    } catch (e) { toast(e.message); }
+  };
 
   // ---------- cart ----------
   const money = (n) => `\u20b9${Number(n).toLocaleString('en-IN')}`;
@@ -1363,6 +1577,7 @@
     try {
       await call('/api/me', body, 'PUT');
       await showUser();
+        gLoad().catch(() => {});
       say('Profile saved.');
       toast('Profile saved');
       scrollTo(0, 0);
@@ -1397,6 +1612,7 @@
         } else {
           localStorage.setItem('token', reply.token);
           await showUser();
+        gLoad().catch(() => {});
         }
       } catch (err) { say(err.message); }
       button.disabled = false;
@@ -1405,6 +1621,7 @@
 
   $('#logout').addEventListener('click', async () => {
     await call('/api/logout', {}).catch(() => {});
+    gClear(); $('#g-cart').hidden = true; sessionStorage.removeItem('page');
     localStorage.removeItem('token');
     location.href = '/';
   });
@@ -1419,7 +1636,18 @@
     show(page());
   });
 
+  // after a refresh, open the page the user was on
+  function restorePage() {
+    gLoad().catch(() => {});
+    const last = sessionStorage.getItem('page');
+    if (last === 'genie') $('#go-genie').click();
+    else if (last === 'orders-page') openOrders();
+    else if (last === 'address-page') openAddresses();
+    else if (last === 'profile') $('#go-profile').click();
+    else if (last === 'menu') openMenu(sessionStorage.getItem('menu'));
+  }
+
   if (localStorage.getItem('token'))
-    showUser().catch(() => { localStorage.removeItem('token'); show(page()); });
+    showUser().then(restorePage, () => { localStorage.removeItem('token'); show(page()); });
   else show(page());
 </script>
