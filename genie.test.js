@@ -4,20 +4,38 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { setup, query, close } from './db.js';
 import { restaurants, dishes, isSafe, findRestaurants } from './search.js';
-import { chat, ask, isYes, tighten, pickThree, saidAmount, noMatch, onlyLooking, openChat, fixSpelling, addCommand, isHinglish, saveChat, startNewChat, listChats, reopenChat, deleteChat } from './genie.js';
+import { chat, ask, isYes, tighten, pickThree, saidAmount, noMatch, onlyLooking, openChat, fixSpelling, addCommand, askedLanguage, languageOf, orderCommand, repeatCommand, transcribe, romanize, saveChat, startNewChat, listChats, reopenChat, deleteChat } from './genie.js';
 
 let replies = []; // what the fake AI answers next, in order
 let asked = 0;
 let models = [];
+let heard = '';
 const isObject = (s) => { try { return JSON.parse(s)?.constructor === Object; } catch { return false; } };
 const fake = createServer(async (req, res) => {
   let body = '';
   for await (const part of req) body += part;
+  if (req.url.endsWith('/audio/transcriptions')) {
+    heard = body;
+    if (body.includes('name="language"')) return res.writeHead(400).end('unknown field'); // the second try is plain
+    return res.writeHead(200).end(JSON.stringify({ text: 'Add two biryani, please.' }));
+  }
   models.push(JSON.parse(body).model);
   const calls = (JSON.parse(body).messages ?? []).flatMap((m) => m.tool_calls ?? []);
   if (!calls.every((c) => isObject(c.function.arguments))) return res.writeHead(400).end('tool arguments must be a JSON object');
   if (new Set(calls.map((c) => c.id)).size !== calls.length) return res.writeHead(400).end('messages[2].tool_calls[0]: duplicate tool ids');
   const next = replies[asked++];
+  if (next === 'limit') return res.writeHead(429).end('daily limit');
+  if (req.url.endsWith('/chat/completions')) {
+    const sent = JSON.parse(body).messages;
+    if (sent.some((m) => (m.role === 'tool' && typeof m.content !== 'string') || 'tool_plan' in m || 'thought' in m))
+      return res.writeHead(400).end('messages in the wrong shape');
+    res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+    const delta = next.tool ? { reasoning_content: 'thinking', tool_calls: [{ index: 0, id: '4',
+      function: { name: next.tool, arguments: JSON.stringify(next.args ?? {}) } }] } : { content: next };
+    res.write(`data: ${JSON.stringify({ choices: [{ delta, finish_reason: null }] })}\n\n`);
+    res.write(`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: 'stop' }] })}\n\n`);
+    return res.end('data: [DONE]\n\n');
+  }
   if (next === 'error') return res.writeHead(500).end('boom');
   if (next === 'silent') return; // never answers
   if (next === 'nothing') {
@@ -51,11 +69,12 @@ const orders = async (user) => (await query('SELECT count(*)::int n FROM orders 
 const say = async (user, message, script) => {
   replies = script; asked = 0;
   const events = [];
-  await chat(user, message, (e) => events.push(e), new AbortController().signal);
+  await chat(user, message, (e) => e.type !== 'lang' && events.push(e), new AbortController().signal); // 'lang' only moves the switch
   return events;
 };
 
 before(async () => {
+  delete process.env.VAAYA_API_KEY; // tests never call a real AI, even with a .env file
   await setup();
   await new Promise((ok) => fake.listen(0, ok));
   process.env.LLM_URL = `http://localhost:${fake.address().port}`;
@@ -327,9 +346,13 @@ test('allergies typed in Hinglish or wrongly are still caught', () => {
 });
 
 test('the app answers in the language of the user', async () => {
-  assert.equal(isHinglish('kuch spicy dikhao'), true);
-  assert.equal(isHinglish('show me something spicy', true), false);
-  assert.equal(isHinglish('ok', true), true);
+  assert.equal(languageOf('kuch spicy dikhao'), 'hi');
+  assert.equal(languageOf('show me something spicy'), 'en');
+  assert.equal(languageOf('ok'), undefined);
+  assert.deepEqual(askedLanguage('Hinglish'), { lang: 'hi', only: true });
+  assert.deepEqual(askedLanguage('switch to english please'), { lang: 'en', only: true });
+  assert.deepEqual(askedLanguage('no hinglish, english'), { lang: 'en', only: true });
+  assert.deepEqual(askedLanguage('show biryani in hinglish'), { lang: 'hi', only: false });
   const user = await makeUser();
   user.city = 'Mumbai';
   const events = await say(user, '10 paneer tikka salad(combo) add kar do cart main', []);
@@ -387,7 +410,7 @@ test('a big order goes through with natural yeses and never gets stuck', async (
   assert.equal(await orders(user), 0);
   // other talk in between: the next yes shows a fresh bill, it does not place
   await say(user, 'what is in this order?', ['Your order has twenty.']);
-  assert.match((await say(user, 'yes', [])).at(-1).text, /Shall I place the order/);
+  assert.match((await say(user, 'yes', [])).at(-1).text, /place kar doon/);
   assert.equal(await orders(user), 0);
   await say(user, 'yeah sure', []);
   await say(user, 'yes', []);
@@ -397,4 +420,102 @@ test('a big order goes through with natural yeses and never gets stuck', async (
 test('typing mistakes in a dish name still add the right dish', () => {
   for (const t of ['panner tikka slaad combo', 'paner tika sald combbo', 'panneer tikka salad (combo)'])
     assert.equal(fixSpelling(t, 4), 'paneer tikka salad combo', t);
+});
+
+test('the chosen language stays until the user asks to change', async () => {
+  const user = await makeUser();
+  assert.match((await say(user, 'Hinglish', [])).at(-1).text, /Hinglish mein/);
+  // an English sentence does not change it
+  await say(user, 'show me my cart please', ['ok']);
+  assert.match((await say(user, 'clear my cart', [])).at(-1).text, /khali/);
+  await say(user, 'english', []);
+  assert.match((await say(user, 'cart khali kar do', [])).at(-1).text, /empty/);
+});
+
+test('Vaaya is asked first, and Cohere takes over when it is shut', async () => {
+  const user = await makeUser();
+  const cohereKey = process.env.LLM_API_KEY;
+  process.env.LLM_API_KEY = 'test';
+  process.env.VAAYA_API_KEY = 'test';
+  process.env.VAAYA_URL = `${process.env.LLM_URL}/vaaya`;
+  try {
+    models = [];
+    const events = await say(user, 'show me something spicy', [{ tool: 'search_restaurants', args: { minSpice: 3 } }, 'Which one?']);
+    assert.ok(events.some((e) => e.type === 'board'));
+    assert.equal(events.at(-1).text, 'Which one?');
+    assert.deepEqual(models, Array(2).fill('deepseek/deepseek-v4.1-flash:free'));
+    models = [];
+    assert.equal((await say(user, 'thanks a lot genie', ['limit', 'welcome'])).at(-1).text, 'welcome');
+    assert.deepEqual(models, ['deepseek/deepseek-v4.1-flash:free', 'command-a-reasoning-08-2025']);
+  } finally {
+    delete process.env.VAAYA_API_KEY;
+    if (cohereKey === undefined) delete process.env.LLM_API_KEY;
+    else process.env.LLM_API_KEY = cohereKey;
+  }
+});
+
+test('"cancel the order" works right after ordering, and asks when unsure', async () => {
+  for (const x of ['cancel the order', 'cancel the order in my orders', 'order cancel kar do', 'cancle my order', 'cancel it'])
+    assert.equal(orderCommand(x), 'cancel', x);
+  for (const x of ['where is my order', 'track my order', 'mera order kaha hai']) assert.equal(orderCommand(x), 'track', x);
+  for (const x of ["don't cancel my order", 'cancel karna kaise hota hai', 'clear my cart', 'show me biryani'])
+    assert.equal(orderCommand(x), null, x);
+  const user = await makeUser();
+  const buy = async () => { await say(user, 'get one', [add, { tool: 'preview_order' }]); await say(user, 'yes', []); };
+  await buy();
+  await buy();
+  assert.match((await say(user, 'where is my order', [])).at(-1).text, /placed/);
+  assert.match((await say(user, 'cancel the order', [])).at(-1).text, /Cancelled/); // the one just placed
+  assert.equal(asked, 0);
+  await buy();
+  await say(user, 'New topic', ['ok']);
+  await query(`UPDATE chats SET data = data - 'lastOrder' WHERE user_id = $1`, [user.id]);
+  assert.match((await say(user, 'cancel my order', [])).at(-1).text, /Which order/);
+  assert.match((await say(user, 'all', [])).at(-1).text, /Cancelled/);
+  assert.match((await say(user, 'cancel my order', [])).at(-1).text, /no open order/);
+  assert.equal(asked, 0);
+});
+
+test('"again order same but two" and a bare dish name need no AI', async () => {
+  assert.deepEqual(repeatCommand('again order same but two'), { quantity: 2 });
+  assert.deepEqual(repeatCommand('wahi wala dobara mangwa do'), { quantity: null });
+  assert.equal(repeatCommand('show me the same'), null);
+  const user = await makeUser();
+  await say(user, 'get one', [add, { tool: 'preview_order' }]);
+  await say(user, 'yes', []);
+  await say(user, 'cancel it', []);
+  const events = await say(user, 'again order same but two', []);
+  assert.equal(events.find((e) => e.type === 'cart').cart.items[0].quantity, 2);
+  assert.ok(events.some((e) => e.type === 'bill'));
+  const found = await say(user, dish.name, []);
+  assert.ok(found.some((e) => e.type === 'board'));
+  assert.equal(asked, 0);
+});
+
+test('a placed order shows one card, and can be cancelled by its number', async () => {
+  const user = await makeUser();
+  await say(user, 'get one', [add, { tool: 'preview_order' }]);
+  const events = await say(user, 'yes', []);
+  assert.equal(events.filter((e) => e.type === 'order').length, 1);
+  assert.equal(events.filter((e) => e.type === 'text').length, 0);
+  const code = events.find((e) => e.type === 'order').order.orderId.slice(0, 8).toUpperCase();
+  assert.match((await say(user, `cancel ${code}`, [])).at(-1).text, /Cancelled.*#/);
+});
+
+test('speech becomes a clean line of text, with no hint sentence sent', async () => {
+  process.env.VAAYA_URL = process.env.LLM_URL;
+  assert.equal(await transcribe(Buffer.from('sound'), 'audio/webm;codecs=opus', 'en'), 'Add two biryani please');
+  assert.match(heard, /speech\.webm/);
+  assert.match(heard, /vaaya\/free/);
+  assert.doesNotMatch(heard, /name="prompt"/);
+  delete process.env.VAAYA_URL;
+});
+
+test('Hindi speech is written in English letters and understood', () => {
+  const text = romanize('दो पनीर टिक्का कार्ट में डाल दो');
+  assert.equal(text, 'do paneer tikka kart mein dal do');
+  assert.deepEqual(addCommand(text), { quantity: 2, name: 'paneer tikka' });
+  assert.deepEqual(addCommand('Can you order masala dosa'), { quantity: 1, name: 'masala dosa', order: true });
+  assert.equal(romanize('बिरयानी ऑर्डर करना है'), 'biryani order karna hai');
+  assert.deepEqual(tighten({ diet: 'nonveg', allergens: [] }, romanize('मुझे मूंगफली से एलर्जी है'), { allergens: new Set() }).allergens, ['peanut']);
 });

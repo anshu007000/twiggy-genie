@@ -86,15 +86,16 @@ export async function placeOrder(user, { confirmationId, paymentMethod = 'cod', 
 // Status simulator: worked out from the order's age, so it survives a restart
 const STEPS = [[0, 'PLACED'], [30, 'ACCEPTED'], [60, 'PREPARING'], [150, 'OUT_FOR_DELIVERY'], [240, 'DELIVERED']];
 export const statusAt = (seconds) => STEPS.findLast(([from]) => seconds >= from)?.[1] ?? 'PLACED';
-const canCancel = (status) => status === 'PLACED' || status === 'ACCEPTED';
+// An order stays open until it is delivered or cancelled, so a tester can always close it
+const CLOSED = ['CANCELLED', 'DELIVERED'];
 
 const SELECT = `SELECT id, bill, payment_method, status, created_at,
   extract(epoch FROM now() - created_at)::float AS age FROM orders WHERE user_id = $1`;
 
 function toOrder(row) {
-  const status = row.status === 'CANCELLED' ? 'CANCELLED' : statusAt(row.age);
+  const status = CLOSED.includes(row.status) ? row.status : statusAt(row.age);
   return { ...row.bill, orderId: row.id, paymentMethod: row.payment_method,
-    createdAt: row.created_at, status, canCancel: canCancel(status) };
+    createdAt: row.created_at, status, canCancel: !CLOSED.includes(status) };
 }
 
 export async function listOrders(user) {
@@ -108,12 +109,14 @@ export async function trackOrder(user, orderId, db = { query }) {
   return toOrder(rows[0]);
 }
 
-export async function cancelOrder(user, orderId) {
-  return transaction(user.id, async (db) => {
-    const order = await trackOrder(user, orderId, db);
-    if (!order.canCancel)
-      throw new CartError(409, 'CANNOT_CANCEL', 'This order can no longer be cancelled');
-    await db.query(`UPDATE orders SET status = 'CANCELLED' WHERE id = $1 AND user_id = $2`, [order.orderId, user.id]);
-    return { ...order, status: 'CANCELLED', canCancel: false };
-  });
-}
+const closeOrder = (user, orderId, status, code, refusal) => transaction(user.id, async (db) => {
+  const order = await trackOrder(user, orderId, db);
+  if (CLOSED.includes(order.status)) throw new CartError(409, code, refusal);
+  await db.query('UPDATE orders SET status = $3 WHERE id = $1 AND user_id = $2', [order.orderId, user.id, status]);
+  return { ...order, status, canCancel: false };
+});
+
+export const cancelOrder = (user, orderId) =>
+  closeOrder(user, orderId, 'CANCELLED', 'CANNOT_CANCEL', 'This order can no longer be cancelled');
+export const deliverOrder = (user, orderId) =>
+  closeOrder(user, orderId, 'DELIVERED', 'ALREADY_CLOSED', 'This order is already closed');

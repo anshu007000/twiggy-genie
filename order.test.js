@@ -5,7 +5,7 @@ import { setup, query, close } from './db.js';
 import { restaurants, dishes } from './search.js';
 import { addItem } from './cart.js';
 import { addAddress, removeAddress } from './address.js';
-import { previewOrder, placeOrder, trackOrder, cancelOrder, statusAt } from './order.js';
+import { previewOrder, placeOrder, trackOrder, cancelOrder, deliverOrder, statusAt } from './order.js';
 
 const users = [];
 async function makeUser() {
@@ -87,7 +87,7 @@ test('status moves with time', () => {
     ['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED']);
 });
 
-test('only the owner can cancel, and only early', async () => {
+test('only the owner can cancel or close, and only while the order is open', async () => {
   const user = await makeUser();
   const other = await makeUser();
   const order = async () => {
@@ -100,7 +100,15 @@ test('only the owner can cancel, and only early', async () => {
   assert.equal((await cancelOrder(user, first.orderId)).status, 'CANCELLED');
   const late = await order();
   await query(`UPDATE orders SET created_at = now() - interval '2 minutes' WHERE id = $1`, [late.orderId]);
-  await assert.rejects(cancelOrder(user, late.orderId), { code: 'CANNOT_CANCEL' });
+  assert.equal((await cancelOrder(user, late.orderId)).status, 'CANCELLED'); // still open while it is being prepared
+  const old = await order();
+  await query(`UPDATE orders SET created_at = now() - interval '10 minutes' WHERE id = $1`, [old.orderId]);
+  await assert.rejects(cancelOrder(user, old.orderId), { code: 'CANNOT_CANCEL' });
+  const done = await order();
+  await assert.rejects(deliverOrder(other, done.orderId), { code: 'NOT_FOUND' });
+  assert.equal((await deliverOrder(user, done.orderId)).status, 'DELIVERED');
+  assert.equal((await trackOrder(user, done.orderId)).status, 'DELIVERED');
+  await assert.rejects(cancelOrder(user, done.orderId), { code: 'CANNOT_CANCEL' });
 });
 
 test("another user's address cannot be used", async () => {

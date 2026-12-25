@@ -416,6 +416,11 @@
   #diet-line { margin: 0 0 .6rem; text-align: right; }
   #types button.jain[aria-pressed=true] { border-color: #ffd479; background: #ffd47933; }
   #types button.jain { color: #fff; }
+  .order-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+  .order-actions button { width: auto; margin: 0; padding: .5rem 1.1rem; }
+  .order-details { margin: .4rem 0; overflow-wrap: anywhere; }
+  .order-details summary { cursor: pointer; text-decoration: underline; }
+  .order-details p { margin: .35rem 0; font-size: .9rem; }
   /* Genie chat */
   #genie .chat { min-height: 0; max-height: 100%; gap: .6rem; text-align: left; }
   .g-top { display: flex; justify-content: space-between; gap: .5rem; }
@@ -427,6 +432,9 @@
   .g-row .g-title { flex: 1; min-width: 0; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   #g-log { flex: 1; min-height: 12rem; overflow-y: auto; display: flex; flex-direction: column; gap: .5rem; }
   .g-hello { display: flex; gap: .7rem; align-items: center; }
+  #g-lang { display: flex; justify-content: center; gap: .4rem; padding-bottom: .6rem; border-bottom: 1px solid var(--line); flex: none; }
+  #g-lang button { width: auto; margin: 0; padding: .3rem 1.1rem; font-size: .85rem; background: transparent; border: 1px solid var(--pink); }
+  #g-lang button[aria-pressed=true] { background: var(--pink); }
   .g-hello img { width: 3.5rem; height: 3.5rem; border-radius: 50%; object-fit: cover; }
   .g-msg { padding: .6rem .9rem; border-radius: 1rem; max-width: 90%; white-space: pre-wrap; overflow-wrap: anywhere; }
   .g-user { align-self: flex-end; background: var(--pink); }
@@ -439,6 +447,8 @@
   #g-cart ul { margin: .3rem 0 0; font-size: .85rem; }
   #g-form { display: flex; gap: .5rem; margin: 0; }
   #g-form input { flex: 1; min-width: 0; margin: 0; max-width: none; }
+  #g-mic { padding-inline: .9rem; }
+  #g-mic.on { background: #c1121f; box-shadow: 0 0 .9rem #ff4d5e; }
   #g-board { flex: 1; min-width: 0; min-height: 0; max-height: 100%; overflow-y: auto; margin: 0 1.2rem; text-align: left; }
   #g-board h2 { margin: 0 0 .5rem; font-size: 1.25rem; text-shadow: 0 2px 8px #000a; }
   .g-shop { background: #150c1ad9; border: 1px solid #ffffff24; border-radius: 1.2rem; padding: .8rem; margin-bottom: .8rem; }
@@ -621,11 +631,12 @@
     <div id="g-board" aria-label="Matching dishes" hidden></div>
     <div class="chat">
     <div class="g-top"><button class="back">← Back</button><span><button type="button" id="g-matches" hidden>📋 Dishes</button><button type="button" id="g-list">My chats</button><button type="button" id="g-save">Save</button><button type="button" id="g-new">New chat</button></span></div>
+    <div id="g-lang" role="group" aria-label="Chat language"><button type="button" data-lang="en" aria-pressed="false">English</button><button type="button" data-lang="hi" aria-pressed="false">Hinglish</button></div>
     <div id="g-log" aria-live="polite">
-      <div class="g-hello"><img src="img/cat.jpg" alt="Genie the cat"><p>Hi! I'm Genie. Try “something spicy under ₹300, no peanuts”.</p></div>
+      <div class="g-hello"><img src="img/cat.jpg" alt="Genie the cat"><p>Hi! I'm Genie. Pick English or Hinglish above, and switch any time. Try “something spicy under ₹300, no peanuts”.</p></div>
     </div>
     <details id="g-cart" hidden open><summary></summary><ul></ul></details>
-    <form id="g-form"><input id="g-text" placeholder="Tell Genie what you want" maxlength="500" autocomplete="off" aria-label="Message Genie"><button id="g-send">Send</button></form>
+    <form id="g-form"><input id="g-text" placeholder="Tell Genie what you want" maxlength="500" autocomplete="off" aria-label="Message Genie"><button type="button" id="g-mic" aria-label="Speak your message" title="Speak">🎤</button><button id="g-send">Send</button></form>
     </div>
   </div>
   <div id="menu" hidden>
@@ -893,6 +904,19 @@
   const gDown = () => { $('#g-log').scrollTop = $('#g-log').scrollHeight; };
   const gAdd = (node) => { $('#g-log').append(node); gDown(); return node; };
   const gClear = () => $('#g-log').replaceChildren($('#g-log .g-hello'));
+  let gLang = null; // 'en' or 'hi', once chosen
+  const gSetLang = (lang) => {
+    gLang = lang;
+    if (lang) localStorage.setItem('genieLang', lang);
+    $('#g-lang').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.lang === lang));
+  };
+  $('#g-lang').onclick = (e) => {
+    const { lang } = e.target.dataset;
+    if (!lang) return;
+    gSetLang(lang);
+    toast(lang === 'hi' ? 'Ab Genie Hinglish mein baat karega' : 'Genie will reply in English');
+    call('/api/genie/language', { lang }).catch(() => {}); // it is also sent with the next message
+  };
 
   // **words** become bold. Built from text nodes, so nothing in a reply can run as HTML
   const gRich = (node, raw) => node.replaceChildren(...raw.split(/\*\*(.+?)\*\*/g)
@@ -995,7 +1019,13 @@
     else if (e.type === 'bot') gRich(gAdd(make('div', '', 'g-msg g-bot')), e.text);
     else if (e.type === 'tool') gStep(e);
     else if (e.type === 'bill') gBill(e.bill, canConfirm);
-    else if (e.type === 'order') gAdd(make('div', `Order placed ✅ ${money(e.order.total)}. See My orders to track it.`, 'g-bill'));
+    else if (e.type === 'order') {
+      const box = make('div', '', 'g-bill');
+      box.append(make('strong', `${e.hi ? 'Order place ho gaya' : 'Order placed'} ✅ ${money(e.order.total)}`),
+        make('p', `Order #${orderCode(e.order.orderId)} · ${e.hi ? 'My orders mein track karo' : 'track it in My orders'}`, 'muted'),
+        orderDetails(e.order));
+      gAdd(box);
+    }
     else if (e.type === 'budget') gBudget(e);
     else if (e.type === 'error') gAdd(make('div', e.text, 'g-msg g-bad'));
   }
@@ -1014,6 +1044,7 @@
     $('#g-save').textContent = gSaved ? 'Saved ✓' : 'Save';
     gClear();
     useCart(data.cart); // first, so budget notes know the saved budget
+    gSetLang(data.lang ?? localStorage.getItem('genieLang'));
     const lastBill = data.view.findLast((e) => e.type === 'bill');
     for (const e of data.view) gShow(e, data.canConfirm && e === lastBill);
     if (data.canRetry) gRetry();
@@ -1039,7 +1070,7 @@
     try {
       const res = await fetch('/api/genie/chat', { method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token')}` },
-        body: JSON.stringify(retry ? { retry: true } : { message: text }) });
+        body: JSON.stringify({ ...(retry ? { retry: true } : { message: text }), ...(gLang && { lang: gLang }) }) });
       if (!res.ok) throw new Error((await res.json()).error);
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
@@ -1060,6 +1091,7 @@
             gDown();
           } else if (e.type === 'reset') { bubble?.remove(); bubble = null; }
           else if (e.type === 'cart') useCart(e.cart);
+          else if (e.type === 'lang') gSetLang(e.lang);
           else if (e.type === 'board') gBoard(e.board);
           else { bubble = null; gShow(e); if (e.retry) gRetry(); }
         }
@@ -1074,6 +1106,49 @@
     gBusy = false;
     $('#g-send').disabled = false;
   }
+
+  // ---------- voice: record, turn into text, let the user check it, then Send ----------
+  let recorder = null;
+  const mic = $('#g-mic');
+  mic.onclick = async () => {
+    if (recorder) { if (recorder.state === 'recording') recorder.stop(); return; }
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return toast('Voice is not supported in this browser');
+    mic.disabled = true;
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch { return toast('Please allow the microphone to speak'); }
+    finally { mic.disabled = false; }
+    const chunks = [];
+    const started = Date.now();
+    recorder = new MediaRecorder(stream);
+    const stopLater = setTimeout(() => mic.click(), 30000); // saves the free daily minutes
+    recorder.ondataavailable = (e) => chunks.push(e.data);
+    recorder.onstop = async () => {
+      clearTimeout(stopLater);
+      stream.getTracks().forEach((t) => t.stop()); // turns the microphone off
+      const type = recorder.mimeType || 'audio/webm';
+      recorder = null;
+      mic.classList.remove('on');
+      mic.textContent = '🎤';
+      if (Date.now() - started < 700) return toast('Speak a little longer, then tap stop');
+      mic.disabled = true;
+      mic.textContent = '⏳';
+      try {
+        const res = await fetch(`/api/genie/voice?lang=${gLang ?? ''}`, { method: 'POST', body: new Blob(chunks, { type }),
+          headers: { 'Content-Type': type, Authorization: `Bearer ${localStorage.getItem('token')}` } });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        $('#g-text').value = data.text; // a new recording replaces the old words
+        $('#g-text').focus();
+      } catch (e) { toast(e.message); }
+      mic.disabled = false;
+      mic.textContent = '🎤';
+    };
+    recorder.start();
+    mic.classList.add('on');
+    mic.textContent = '⏹';
+    toast('Listening… tap ⏹ when you finish');
+  };
 
   $('#g-form').onsubmit = (e) => {
     e.preventDefault();
@@ -1467,21 +1542,41 @@
 
   const STATUS = { PLACED: 'Order placed', ACCEPTED: 'Restaurant accepted', PREPARING: 'Preparing your food',
     OUT_FOR_DELIVERY: 'Out for delivery', DELIVERED: 'Delivered', CANCELLED: 'Cancelled' };
+  const orderCode = (id) => id.slice(0, 8).toUpperCase();
+  const openDetails = new Set(); // stays open when My orders redraws itself
+  function orderDetails(o) {
+    const box = make('details', '', 'order-details');
+    box.open = openDetails.has(o.orderId);
+    box.ontoggle = () => (box.open ? openDetails.add(o.orderId) : openDetails.delete(o.orderId));
+    box.append(make('summary', 'View order details'),
+      ...o.items.map((i) => make('p', `${i.quantity} × ${i.name} (${i.restaurant ?? o.restaurant.name}): ${money(i.lineTotal)}`)),
+      make('p', `Food ${money(o.subtotal)} · Delivery ${money(o.deliveryFee)} · GST ${money(o.gst)}`),
+      make('strong', `Total ${money(o.total)} · ${o.paymentMethod === 'upi' ? 'UPI (demo)' : 'Cash on delivery'}`),
+      ...(o.address ? [make('p', `Deliver to: ${o.address}`)] : []), make('p', `Order ID: ${o.orderId}`, 'muted'));
+    return box;
+  }
   async function drawOrders() {
     const orders = await call('/api/orders');
     $('#orders-list').replaceChildren(...orders.map((o) => {
       const box = make('div', '', 'bill');
-      box.append(make('strong', o.restaurant.name), make('p', STATUS[o.status], `status ${o.status}`),
+      box.append(make('strong', o.restaurant.name), make('p', `Order #${orderCode(o.orderId)}`, 'muted'), make('p', STATUS[o.status], `status ${o.status}`),
         make('p', `${o.items.map((i) => `${i.name} × ${i.quantity}`).join(', ')}`, 'muted'),
         make('p', `${money(o.total)} · ${o.paymentMethod === 'upi' ? 'UPI (demo)' : 'Cash'} · ${new Date(o.createdAt).toLocaleString()}`, 'muted'));
+      box.append(orderDetails(o));
       if (o.canCancel) {
-        const stop = make('button', 'Cancel order');
-        stop.type = 'button';
-        stop.onclick = async () => {
-          if (!(await askUser('Cancel this order?', 'Cancel order'))) return;
-          cartTask(async () => { await call(`/api/orders/${o.orderId}/cancel`, {}); await drawOrders(); });
+        const row = make('div', '', 'order-actions');
+        const close = (label, question, path) => {
+          const button = make('button', label);
+          button.type = 'button';
+          button.onclick = async () => {
+            if (!(await askUser(question, label))) return;
+            cartTask(async () => { await call(`/api/orders/${o.orderId}/${path}`, {}); await drawOrders(); });
+          };
+          row.append(button);
         };
-        box.append(stop);
+        close('Cancel order', 'Cancel this order?', 'cancel');
+        close('Mark as delivered', 'Mark this order as delivered?', 'delivered');
+        box.append(row);
       }
       return box;
     }));

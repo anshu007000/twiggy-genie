@@ -81,7 +81,7 @@ export function buildServer(user) { // "user" comes from the bearer token, never
   tool('track_order', 'Current status: PLACED, ACCEPTED, PREPARING, OUT_FOR_DELIVERY, DELIVERED or CANCELLED.',
     { orderId: z.string() }, { ...Order, canCancel: z.boolean() }, ({ orderId }) => trackOrder(user, orderId));
 
-  tool('cancel_order', 'Cancel an order. Only possible while it is PLACED or ACCEPTED.',
+  tool('cancel_order', 'Cancel an order. Possible until it is DELIVERED.',
     { orderId: z.string() }, Order, ({ orderId }) => cancelOrder(user, orderId));
 
   return server;

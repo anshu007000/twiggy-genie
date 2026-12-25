@@ -3,10 +3,10 @@ import { searchDishes, restaurantsIn, menuFor } from './search.js';
 import { setup } from './db.js';
 import { viewCart, addItem, setQuantity, removeItem, clearCart, CartError } from './cart.js';
 import { listAddresses, addAddress, removeAddress, makeDefault } from './address.js';
-import { previewOrder, placeOrder, listOrders, trackOrder, cancelOrder } from './order.js';
+import { previewOrder, placeOrder, listOrders, trackOrder, cancelOrder, deliverOrder } from './order.js';
 import { auth, requireUser, createDemoUser } from './auth.js';
 import { mcpHandler } from './mcp.js';
-import { genie } from './genie.js';
+import { genie, aiNotice } from './genie.js';
 
 const app = express();
 app.use(express.json());
@@ -50,6 +50,7 @@ app.post('/api/orders', requireUser, async (req, res) => res.json(await placeOrd
 app.get('/api/orders', requireUser, async (req, res) => res.json(await listOrders(req.user)));
 app.get('/api/orders/:id', requireUser, async (req, res) => res.json(await trackOrder(req.user, req.params.id)));
 app.post('/api/orders/:id/cancel', requireUser, async (req, res) => res.json(await cancelOrder(req.user, req.params.id)));
+app.post('/api/orders/:id/delivered', requireUser, async (req, res) => res.json(await deliverOrder(req.user, req.params.id)));
 
 app.get('/api/addresses', requireUser, async (req, res) => res.json(await listAddresses(req.user)));
 app.post('/api/addresses', requireUser, async (req, res) => res.json(await addAddress(req.user, req.body?.text)));
@@ -67,4 +68,4 @@ app.use((err, req, res, next) => {
 await setup();
 await createDemoUser();
 const port = process.env.PORT || 3000;
-app.listen(port, () => console.log(`Open http://localhost:${port}`));
+app.listen(port, () => console.log(`Open http://localhost:${port}\n${aiNotice()}`));
