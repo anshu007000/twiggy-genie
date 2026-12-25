@@ -6,6 +6,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { buildServer } from './mcp.js';
 import { viewCart } from './cart.js';
 import { findRestaurants, restaurants, dishes, isSafe } from './search.js';
+import { CONFIRM_ABOVE } from './order.js';
 import { requireUser } from './auth.js';
 import { query } from './db.js';
 
@@ -16,11 +17,15 @@ const firstMs = () => Number(process.env.GENIE_FIRST_MS) || 8000; // nothing by 
 // ---------- what the user said, checked by code ----------
 
 // Only a clear "yes" (nothing else in the message) can place an order
-const YES = /^(yes+|yeah|yep|yup|y|ok|okay|sure|confirm(ed)?|go ahead|haa?n?( ji| bhai)?|ji haan|th?eek hai|thik hai)?[ ,]*(please|confirm( kar ?do)?|go ahead|place( the| my)? order|order( it)?|(order )?(kar|kr) ?(do|de))?( (with|by|pay(ing)? by)? ?(upi|cod|cash( on delivery)?))?$/;
+const YES_WORDS = new Set(('yes yess yeah yea yep yup y ok okay sure confirm confirmed haa haan han ha hn ji bhai theek thik hai bilkul proceed ' +
+  'please pls place order it the my go ahead do kar kr de dena dijiye karo kardo krdo now with by pay paying upi cod cash on delivery se').split(' '));
+const MEANS_YES = /\b(yes|yess|yeah|yea|yep|yup|y|ok|okay|sure|confirm(ed)?|haa|haan|han|ha|hn|bilkul|proceed|theek|thik|go ahead|place( the| my)? order|order it|kar do|kr do|kardo|krdo)\b/;
 export const isYes = (text) => {
-  const t = String(text).toLowerCase().replace(/[.!]+/g, '').replace(/\s+/g, ' ').trim();
-  return t.length > 0 && !/^(with|by|pay|upi|cod|cash|please)/.test(t) && YES.test(t);
+  const t = String(text).toLowerCase().replace(/[.!,]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return t.split(' ').every((word) => YES_WORDS.has(word)) && MEANS_YES.test(t);
 };
+export const isNo = (text) =>
+  /^(no|nope|nahi|nahin|na|cancel( it)?|mat karo|rehne do|abhi nahi|not now)( (thanks|thank you|ji|bhai))?[.! ]*$/i.test(String(text).trim());
 
 const ALLERGEN_WORDS = {
   peanut: 'peanuts?|groundnuts?|mungfali|moongfali', dairy: 'dairy|milk|lactose', gluten: 'gluten|wheat',
@@ -69,7 +74,7 @@ const NEAR = /\b(near(est)?|around|about|approx\w*|close(st)? to|aas ?paas|karee
 export const onlyLooking = (text) =>
   /\b(give|show|find|suggest|recommend|search|see|what|which|any|list|options?|bata\w*|dikha\w*|kuch|something)\b/i.test(text) &&
   !/\b(add|put|order|cart|buy|daal|dal do|mangwa\w*|mangao|surprise)\b/i.test(text);
-const wantsEmptyCart = (text) => text.length < 60 && /\bcart\b/i.test(text) &&
+const wantsEmptyCart = (text) => text.length < 60 && /\bcart\b/i.test(text) && !/\b(daal|dal|order|phir|then|put)\b/i.test(text) &&
   /\b(clear|empty|khali|saaf|remove (all|everything)|delete (all|everything))\b/i.test(text) && !/\b(add|don'?t|not|mat)\b/i.test(text);
 const noDashes = (text) => text.replace(/\s*\u2014\s*/g, ', ').replace(/\u2013/g, '-');
 
@@ -89,14 +94,16 @@ export function isHinglish(message, before = false) {
 const wordsOf = (text) => String(text).toLowerCase().match(/[a-z]+/g) ?? [];
 const menuWords = new Set(dishes.flatMap((d) => wordsOf(d.name)));
 
-// how many letters must change to turn one word into the other
+// how many mistakes turn one word into the other; two swapped letters count as one
 function distance(a, b) {
-  let row = [...Array(b.length + 1).keys()];
+  let before = [], row = [...Array(b.length + 1).keys()];
   for (let i = 1; i <= a.length; i++) {
     const next = [i];
-    for (let j = 1; j <= b.length; j++)
+    for (let j = 1; j <= b.length; j++) {
       next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-    row = next;
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) next[j] = Math.min(next[j], before[j - 2] + 1);
+    }
+    [before, row] = [row, next];
   }
   return row[b.length];
 }
@@ -123,34 +130,39 @@ const NUMBERS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, 
 // words that carry no meaning in an order
 const FILLER = new Set(('ok okay please pls plz then now too also can could would you u i want wanna to in into my the a an some ' +
   'cart kart crt carrt cartt me mein mai main mei mujhe mere meri mera bhai yaar bro na ji jaldi ab kar karo kardo do de dena ' +
-  'dijiye chahiye ko ki ka ke of plate plates x hey hi genie for just wala wali vala se from').split(' '));
+  'dijiye chahiye ko ki ka ke of plate plates x hey hi genie for just wala wali vala se from aisa suno acha accha chalo').split(' '));
 const SHOP_NAMES = [...new Set(restaurants.flatMap((r) => [r.name, r.name.replace(/ \d+$/, '')]).map((n) => n.toLowerCase()))]
   .sort((a, b) => b.length - a.length);
 
 // "put 2 paneer tikka salad in cart" or "2 paneer tikka add kar do" is a clear order: no AI needed to read it
 export function addCommand(message) {
   let t = ` ${String(message).toLowerCase()} `;
-  // questions, "don't", several dishes and price limits are left to the AI
-  if (/[,&?]|₹|\b(don'?t|do not|mat|nahi|nahin|not|never|remove|delete|hata\w*|nikal\w*|cancel|what|which|how|why|kya|kaun\w*|kitn\w*|and|aur|around|about|under|andar|tak|without|bina|less|more|kam|zyada|something|kuch|instead|badle|rs|rupees?|budget|price|show|see|view|check|open|dikha\w*|bata\w*)\b/.test(t)) return null;
+  t = t.replace(/\b(aisa|ek kaam) (karo|kro|kar)\b/g, ' ');
+  // questions, "don't", old orders, several dishes and price limits are left to the AI
+  if (/status|track|history|last|previous|pehle|\b(my|mera|meri) order\b|[,&?]|₹|\b(don'?t|do not|mat|nahi|nahin|not|never|remove|delete|hata\w*|nikal\w*|cancel|what|which|how|why|kya|kaun\w*|kitn\w*|and|aur|around|about|under|andar|tak|without|bina|less|more|kam|zyada|something|kuch|instead|badle|rs|rupees?|budget|price|show|see|view|check|open|dikha\w*|bata\w*)\b/.test(t)) return null;
   t = t.replace(/[^a-z0-9]+/g, ' ')
     .replace(/\b(add|ad|aad|addd|put) ?(kar|kr|karo|kro|kardo|krdo|karde|krde)( (do|de|dena|dijiye))?\b/g, ' add ')
     .replace(/\b(daal|dal|rakh|mangwa|manga|bhej) ?(do|de|dena|dijiye)\b/g, ' add ')
     .replace(/\b(daaldo|daldo|daalde|dalde|daalo|dalo|rakhdo|rakho|mangwado|mangado|mangao|mangwao|ad|aad|addd|put|putt|pu)\b/g, ' add ');
+  t = t.replace(/\border ?(kar|kr|karo|kro|kardo|krdo|karde|krde)( (do|de|dena|dijiye))?\b/g, ' order ');
   const shop = SHOP_NAMES.find((name) => ` ${t} `.includes(` ${name} `));
   if (shop) t = ` ${t} `.replace(` ${shop} `, ' ');
   const hasCart = /\b(cart|kart|crt|carrt|cartt)\b/.test(t);
   const words = t.split(' ').filter(Boolean);
-  const verb = words.includes('add');
+  const order = !words.includes('add') && words.includes('order'); // "order 2 biryani": add, then show the bill
+  const verb = order || words.includes('add');
   let quantity = null, numbers = 0;
   const rest = words.filter((word, i) => {
     // "do" means two only at the start or before "plate"
     const n = /^\d{1,3}$/.test(word) ? Number(word)
       : word === 'do' && (i === 0 || /^plates?$/.test(words[i + 1] ?? '')) && words.length > 1 ? 2 : NUMBERS[word];
     if (n !== undefined && !(word === 'one' && /^(this|that)$/.test(words[i - 1] ?? ''))) { quantity = n; numbers++; return false; }
-    return word !== 'add' && !FILLER.has(word);
+    return word !== 'add' && word !== 'order' && !FILLER.has(word);
   });
+  // "order kar do" with no dish named is about the cart, not a new dish
+  if (order && !rest.length && !quantity) return null;
   if (numbers > 1 || !(verb || (hasCart && quantity))) return null;
-  return { quantity: quantity ?? 1, name: rest.join(' '), ...(shop && { shop }) };
+  return { quantity: quantity ?? 1, name: rest.join(' '), ...(shop && { shop }), ...(order && { order }) };
 }
 
 const PICK_WORDS = [['cheapest', /^(cheapest|budget pick)( one| dish)?$/], ['budget_pick', /^(cheapest|budget pick)( one| dish)?$/],
@@ -258,8 +270,9 @@ const wait = (ms, signal) => new Promise((ok, no) => {
 // One request. Gives back the text and the tool calls, or throws
 function settings(attempt) {
   const model = process.env.LLM_MODEL || 'command-a-reasoning-08-2025';
-  if (attempt === 1) return { model, temperature: 0.3 }; // steady, not random
-  if (attempt === 2) return { model, thinking: { type: 'disabled' } };
+  // with thinking on, this model often returned nothing, so the first try has it off
+  if (attempt === 1) return { model, temperature: 0.3, thinking: { type: 'disabled' } }; // steady, not random
+  if (attempt === 2) return { model, temperature: 0.3 };
   return { model: process.env.LLM_BACKUP_MODEL || 'command-a-03-2025', temperature: 0.3 };
 }
 
@@ -568,6 +581,9 @@ async function answer(baseUser, message, state, emit, signal, retry) {
   const hi = (state.hinglish = isHinglish(message, state.hinglish));
   const words = (english, hinglish) => (hi ? hinglish : english);
   if (CHEAP.test(message)) state.cheap = true;
+  const billQuestion = ({ total, overBudgetBy: over }) => words(
+      `Your total is **Rs ${total}**${over ? `, which is Rs ${over} over your budget` : ''}. Shall I place the order? (yes/no)`,
+      `Total **Rs ${total}** hai${over ? `, aapke budget se Rs ${over} zyada` : ''}. Order place kar doon? (yes/no)`);
   const offerBudget = () => {
     if (!state.said || !user.budget || state.said <= user.budget || state.warned === state.said) return;
     state.warned = state.said;
@@ -611,12 +627,56 @@ async function answer(baseUser, message, state, emit, signal, retry) {
       emit({ type: 'cart', cart: await viewCart(baseUser) });
       emit({ type: 'text', text });
     };
+    const showBill = async (before = '') => {
+      const result = await mcp.callTool({ name: 'preview_order', arguments: {} });
+      const data = result.structuredContent;
+      const problem = result.isError ? result.content[0].text : null;
+      emit({ type: 'tool', name: 'preview_order', args: {}, ok: !problem, note: problem ?? summary('preview_order', data) });
+      if (problem) {
+        const why = problem.replace(/^.*?[A-Z_]{4,}: /, '');
+        return say(before + words(`I could not make the bill: ${why}`, `Bill nahi ban paya: ${why}`));
+      }
+      state.pending = { id: data.confirmationId, total: data.total, turn };
+      emit({ type: 'bill', bill: data });
+      return say(before + billQuestion(data));
+    };
+
+    // is this message the answer to "shall I place the order?"
+    const lastSaid = state.messages.findLast((m) => m.role === 'assistant' && m.content)?.content ?? '';
+    const fresh = state.pending?.turn === turn - 1;
+    const answering = state.pending && (fresh || (/\b(order|confirm|bill)\b/i.test(lastSaid) && !/\bcart\b/i.test(lastSaid)));
+    if (answering && isNo(message)) {
+      state.pending = null;
+      return say(words('Okay, I did not place it. Your cart is still there 👍', 'Theek hai, order place nahi kiya. Cart waisa hi hai 👍'));
+    }
+    if (answering && saidYes) {
+      if (!fresh) return await showBill(); // other talk came in between, so ask again with a new bill
+      // the id and the "large bill" flag come from the server, never from the model
+      const args = { confirmationId: state.pending.id, confirmLarge: state.pending.askedLarge === true,
+        paymentMethod: /\bupi\b/i.test(message) ? 'upi' : 'cod' };
+      const result = await mcp.callTool({ name: 'place_order', arguments: args });
+      const data = result.structuredContent;
+      const problem = result.isError ? result.content[0].text : null;
+      emit({ type: 'tool', name: 'place_order', args, ok: !problem, note: problem ?? summary('place_order', data) });
+      if (problem?.includes('CONFIRM_LARGE')) {
+        Object.assign(state.pending, { askedLarge: true, turn });
+        return say(words(`This one is big: **Rs ${state.pending.total}**, above Rs ${CONFIRM_ABOVE}. Say yes once more and I will place it.`,
+          `Yeh bada order hai: **Rs ${state.pending.total}**, Rs ${CONFIRM_ABOVE} se upar. Ek baar aur yes bolo, phir place kar doonga.`));
+      }
+      if (problem) return await showBill(); // the bill expired or the cart changed
+      state.pending = null;
+      emit({ type: 'order', order: data });
+      return say(words(`Order placed 🎉 **Rs ${data.total}**. You can track it in My orders.`,
+        `Order place ho gaya 🎉 **Rs ${data.total}**. My orders mein track kar sakte ho.`));
+    }
+
     // the answer to "which one?" is just a dish name
     const reply = fixSpelling(message, 4);
     const chosen = state.ask?.choices.filter((name) => reply === fixSpelling(name, 4)).at(0);
-    const command = chosen ? { quantity: state.ask.quantity, name: chosen } : addCommand(message);
+    const command = chosen ? { quantity: state.ask.quantity, name: chosen, order: state.ask.order }
+      : saidYes && state.pending ? null : addCommand(message);
     const wanted = command && findDish(user, command, state);
-    state.ask = wanted?.choices ? { choices: wanted.choices, quantity: command.quantity } : null;
+    state.ask = wanted?.choices ? { choices: wanted.choices, quantity: command.quantity, order: command.order } : null;
     if (wanted?.problem) return say(words(...wanted.problem));
     if (wanted && command.quantity > 20)
       return say(words('I can add up to 20 of one dish. How many should I add?', 'Ek dish ke 20 tak hi add ho sakte hain. Kitne add karoon?'));
@@ -631,6 +691,8 @@ async function answer(baseUser, message, state, emit, signal, retry) {
         return say(words(`I could not add it: ${why}`, `Add nahi ho paya: ${why}`));
       }
       const item = `**${command.quantity} × ${wanted.dish}** from ${wanted.restaurant}`;
+      // an order is never placed at once: the bill is shown and a yes is needed
+      if (command.order) return await showBill(words(`Added ${item}. `, `${item} add kar diya. `));
       return say(words(`Added ${item} (Rs ${wanted.price} each) ✅ Anything else, or shall I show the bill?`,
         `Ho gaya ✅ ${item} cart mein daal diya (Rs ${wanted.price} each). Aur kuch, ya bill dikhaoon?`));
     }
@@ -661,6 +723,7 @@ async function answer(baseUser, message, state, emit, signal, retry) {
       if (reply.text) emit({ type: 'reset' }); // only the final answer stays on screen
 
       const results = [];
+      let bill = null;
       for (const call of reply.toolCalls) {
         const name = call.function.name;
         let args = asObject(call.function.arguments);
@@ -737,7 +800,8 @@ async function answer(baseUser, message, state, emit, signal, retry) {
           }
         }
         if (name === 'preview_order' && data) {
-          state.pending = { id: data.confirmationId, turn };
+          bill = data;
+          state.pending = { id: data.confirmationId, total: data.total, turn };
           emit({ type: 'bill', bill: data });
         }
         if (name === 'place_order') {
@@ -749,6 +813,7 @@ async function answer(baseUser, message, state, emit, signal, retry) {
       }
       // saved together, so the history never has a call without its result
       state.messages.push({ role: 'assistant', tool_calls: reply.toolCalls, ...(reply.plan && { tool_plan: reply.plan }) }, ...results);
+      if (bill && state.pending) return say(billQuestion(bill));
       emit({ type: 'cart', cart: await viewCart(baseUser) });
     }
     emit({ type: 'text', text: words('That took too many steps. Please tell me again in a simpler way.', 'Isme bahut steps lag gaye. Thoda simple karke dobara bolo.') });

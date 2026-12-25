@@ -54,12 +54,13 @@ export function findRestaurants(user, f = {}, { shops = 10, perShop = 3 } = {}) 
   const centre = { lat: inCity.reduce((s, r) => s + r.lat, 0) / inCity.length,
     lng: inCity.reduce((s, r) => s + r.lng, 0) / inCity.length };
   const has = (text, part) => String(text).toLowerCase().includes(String(part).toLowerCase());
+  const hasWords = (name, asked) => (String(asked).toLowerCase().match(/[a-z0-9]+/g) ?? []).every((word) => has(name, word));
   const found = [];
   for (const r of inCity) {
     if (!r.is_open || (f.cuisine && !has(r.cuisine, f.cuisine)) || r.rating < (f.minRating ?? 0)) continue;
     const fits = dishes.filter((d) => d.restaurant_id === r.id && isSafe(d, user)
       && (!f.vegOnly || d.veg_type === 'veg') && d.price <= (f.maxPrice ?? Infinity)
-      && d.spice_level >= (f.minSpice ?? 0) && (!f.dishQuery || has(d.name, f.dishQuery)));
+      && d.spice_level >= (f.minSpice ?? 0) && (!f.dishQuery || hasWords(d.name, f.dishQuery)));
     if (!fits.length) continue;
     const prep = fits.reduce((s, d) => s + d.prep_minutes, 0) / fits.length;
     const etaMinutes = Math.round(prep + 5 + 3 * km(centre, r));

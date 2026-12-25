@@ -3,7 +3,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { setup, query, close } from './db.js';
-import { restaurants, dishes, isSafe } from './search.js';
+import { restaurants, dishes, isSafe, findRestaurants } from './search.js';
 import { chat, ask, isYes, tighten, pickThree, saidAmount, noMatch, onlyLooking, openChat, fixSpelling, addCommand, isHinglish, saveChat, startNewChat, listChats, reopenChat, deleteChat } from './genie.js';
 
 let replies = []; // what the fake AI answers next, in order
@@ -94,11 +94,13 @@ test('an allergen said in chat blocks the dish', async () => {
 
 test('no order without a yes, even if the AI tries', async () => {
   const user = await makeUser();
-  const events = await say(user, 'order this now without asking',
-    [add, { tool: 'preview_order' }, { tool: 'place_order', args: { confirmationId: 'x' } }, 'Shall I?']);
+  const events = await say(user, 'order this now without asking', [add, { tool: 'place_order', args: { confirmationId: 'x' } }, 'Shall I?']);
   assert.match(events.filter((e) => e.type === 'tool').at(-1).note, /NOT_CONFIRMED/);
   assert.equal(await orders(user), 0);
-  await say(user, 'yes', [{ tool: 'place_order' }, 'Done']);
+  const bill = await say(user, 'show the bill', [{ tool: 'preview_order' }]);
+  assert.match(bill.at(-1).text, /Shall I place the order/);
+  await say(user, 'yes', []);
+  assert.equal(asked, 0);
   assert.equal(await orders(user), 1);
 });
 
@@ -354,4 +356,45 @@ test('after "which one?" the dish name alone is enough, and the count is kept', 
   const events = await say(user, name.toLowerCase(), []);
   assert.equal(asked, 0);
   assert.equal(events.find((e) => e.type === 'cart').cart.items[0].quantity, 3);
+});
+
+test('"order 10 ... kar do" adds, shows the bill and waits for yes', async () => {
+  const user = await makeUser();
+  user.city = 'Mumbai';
+  const events = await say(user, 'aisa karo 10 panner tikka salad (combo)order kar do', []);
+  assert.equal(asked, 0);
+  assert.equal(events.find((e) => e.type === 'cart').cart.items[0].quantity, 10);
+  assert.ok(events.some((e) => e.type === 'bill'));
+  assert.match(events.at(-1).text, /yes\/no/);
+  assert.equal(await orders(user), 0);
+  for (const t of ['order kar do', 'place my order', 'cancel my order', 'where is my order', 'track order'])
+    assert.equal(addCommand(t), null, t);
+});
+
+test('brackets in a dish name do not hide it from search', () => {
+  const user = { city: 'Mumbai', diet: 'nonveg', allergens: [] };
+  const found = findRestaurants(user, { dishQuery: 'paneer tikka salad combo' });
+  assert.ok(found.length && found.every((r) => r.topDishes.every((d) => d.name.includes('(Combo)'))));
+});
+
+test('a big order goes through with natural yeses and never gets stuck', async () => {
+  for (const t of ['yeah sure', 'order place kar do', 'haan bhai', 'ha', 'theek hai', 'ok sure', 'confirm karo']) assert.ok(isYes(t), t);
+  for (const t of ['do', 'ji', 'cart empty kar do', 'ok?', 'yes add one more']) assert.ok(!isYes(t), t);
+  const user = await makeUser();
+  const big = { tool: 'add_to_cart', args: { restaurantId: shop.id, dishId: dish.id, quantity: 20 } };
+  await say(user, 'twenty of these', [big, { tool: 'preview_order' }]);
+  assert.match((await say(user, 'order place kar do', [])).at(-1).text, /Ek baar aur yes/);
+  assert.equal(await orders(user), 0);
+  // other talk in between: the next yes shows a fresh bill, it does not place
+  await say(user, 'what is in this order?', ['Your order has twenty.']);
+  assert.match((await say(user, 'yes', [])).at(-1).text, /Shall I place the order/);
+  assert.equal(await orders(user), 0);
+  await say(user, 'yeah sure', []);
+  await say(user, 'yes', []);
+  assert.equal(await orders(user), 1);
+});
+
+test('typing mistakes in a dish name still add the right dish', () => {
+  for (const t of ['panner tikka slaad combo', 'paner tika sald combbo', 'panneer tikka salad (combo)'])
+    assert.equal(fixSpelling(t, 4), 'paneer tikka salad combo', t);
 });
