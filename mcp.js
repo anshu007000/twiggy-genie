@@ -54,15 +54,18 @@ export function buildServer(user) { // "user" comes from the bearer token, never
 
   tool('add_to_cart', 'Add a dish. The cart can hold several restaurants; each adds its own delivery fee. Refused if the dish breaks the diet or allergies or the restaurant is closed. Set replaceCart only if the user asks to start the cart again.',
     { restaurantId: z.string(), dishId: z.string(), quantity: z.number().int().min(1).max(20).default(1),
-      replaceCart: z.boolean().default(false) },
+      replaceCart: z.boolean().default(false),
+      memberId: z.number().int().optional().describe('Group order owner only: the friend this food is for (personId from view_cart)') },
     Cart,
-    async ({ restaurantId, dishId, quantity, replaceCart }) =>
-      addItem(user, { restaurantId, dishId, quantity, replace: replaceCart }));
+    async ({ restaurantId, dishId, quantity, replaceCart, memberId }) =>
+      addItem(user, { restaurantId, dishId, quantity, replace: replaceCart, memberId }));
 
   tool('update_cart_item', 'Set how many of a dish already in the cart. Quantity 0 removes it.',
-    { dishId: z.string(), quantity: z.number().int().min(0).max(20) },
+    { dishId: z.string(), quantity: z.number().int().min(0).max(20),
+      memberId: z.number().int().optional().describe('Group order owner only: the friend whose food this is') },
     Cart,
-    async ({ dishId, quantity }) => (quantity ? setQuantity(user, dishId, quantity) : removeItem(user, dishId)));
+    async ({ dishId, quantity, memberId }) =>
+      (quantity ? setQuantity(user, dishId, quantity, memberId) : removeItem(user, dishId, memberId)));
 
   tool('view_cart', 'Show the cart with totals and whether it is over the user\'s budget.', {}, Cart, () => viewCart(user));
 

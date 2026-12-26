@@ -322,7 +322,20 @@
     button { transition: transform .18s ease, background-color .25s, border-color .25s, box-shadow .25s, color .25s; }
     button:active { transform: scale(.96); }
     #acct-pop:not([hidden]) { animation: page-in .2s ease-out; }
+    #checkout-page:not([hidden]), #orders-page:not([hidden]), #group-page:not([hidden]) { animation: page-in .45s cubic-bezier(.22, .8, .3, 1); }
+    #g-log > :not(.g-hello), .g-first > *, .g-bill .bill-row { animation: page-in .3s ease-out both; }
+    .g-pick { animation: page-in .4s ease-out both; }
+    .g-pick:nth-child(2) { animation-delay: .1s; }
+    .g-pick:nth-child(3) { animation-delay: .2s; }
+    #g-loading .lamp { animation: lamp 1.2s ease-in-out infinite; }
+    #g-loading .dots i { animation: dot .9s ease-in-out infinite; }
+    #g-loading .dots i:nth-child(2) { animation-delay: .15s; }
+    #g-loading .dots i:nth-child(3) { animation-delay: .3s; }
+    #cart-lines > li { animation: page-in .25s ease-out; }
+    #g-log { scroll-behavior: smooth; }
   }
+  @keyframes lamp { 50% { transform: translateY(-.5rem) rotate(10deg); } }
+  @keyframes dot { 50% { transform: translateY(-.4rem); opacity: .5; } }
   @keyframes page-in { from { opacity: 0; transform: translateY(10px); } }
   /* header to the right edge; compact tags placed around the art */
   @media (min-width: 801px) {
@@ -435,6 +448,24 @@
   #g-lang { display: flex; justify-content: center; gap: .4rem; padding-bottom: .6rem; border-bottom: 1px solid var(--line); flex: none; }
   #g-lang button { width: auto; margin: 0; padding: .3rem 1.1rem; font-size: .85rem; background: transparent; border: 1px solid var(--pink); }
   #g-lang button[aria-pressed=true] { background: var(--pink); }
+  #g-lang #g-sound { margin-left: .8rem; }
+  #genie .g-hello { align-items: flex-start; }
+  .g-first { flex: 1; min-width: 0; }
+  .g-first p { margin: 0; }
+  #g-tip { margin-top: .6rem; }
+  #g-now { display: grid; gap: .5rem; margin-top: .6rem; }
+  .g-pick { display: flex; align-items: center; gap: .6rem; background: #150c1ad9; border: 1px solid #ffffff24; border-radius: 1rem; padding: .5rem .6rem; }
+  #genie .g-pick button { width: auto; margin: 0; }
+  #genie .g-pick .g-what { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: .1rem .3rem; }
+  .g-what small { display: block; color: var(--muted); }
+  #genie .g-pick .g-plus { padding: .35rem .9rem; font-size: .85rem; }
+  .g-later button { border: 1px solid var(--pink); background: transparent; }
+  #g-loading { flex: 1; min-height: 12rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6rem; text-align: center; }
+  #g-loading[hidden] { display: none; }
+  #g-log[hidden] { display: none; }
+  #g-loading .lamp { font-size: 3rem; }
+  #g-loading .dots { display: flex; gap: .35rem; }
+  #g-loading .dots i { width: .55rem; height: .55rem; border-radius: 50%; background: var(--pink); }
   .g-hello img { width: 3.5rem; height: 3.5rem; border-radius: 50%; object-fit: cover; }
   .g-msg { padding: .6rem .9rem; border-radius: 1rem; max-width: 90%; white-space: pre-wrap; overflow-wrap: anywhere; }
   .g-user { align-self: flex-end; background: var(--pink); }
@@ -575,7 +606,7 @@
     <ul id="q-results" class="hits" role="listbox"></ul>
   </div>
   <aside id="cart" aria-label="Your cart" inert>
-    <header><div><h2>Your cart</h2><button id="cart-rest" type="button"></button></div><button id="cart-close" type="button" aria-label="Close cart">&times;</button></header>
+    <header><div><h2>Your cart</h2><button id="cart-rest" type="button"></button><button id="cart-group" type="button">👥 Group order</button></div><button id="cart-close" type="button" aria-label="Close cart">&times;</button></header>
     <label id="budget-row">My budget ₹ <input id="budget-input" type="number" min="0" max="100000" placeholder="No limit"></label>
     <div id="cart-empty"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM1 2v2h2l3.600 7.600-1.350 2.450C4.500 15.400 5.500 17 7 17h12v-2H7.400l1.100-2h7.450c.750 0 1.400-.400 1.750-1.030l3.580-6.490A1 1 0 0 0 20.400 4H5.200l-.940-2z"/></svg><p>Your cart is empty</p><span class="muted">Add dishes from any restaurant menu.</span><button id="cart-browse" type="button">Browse restaurants</button></div>
     <ul id="cart-lines"></ul>
@@ -615,6 +646,11 @@
     <h2 id="co-title">Checkout</h2>
     <div id="co-body"></div>
   </div>
+  <div id="group-page" hidden>
+    <button type="button" class="back">← Back</button>
+    <h2>Group order</h2>
+    <div id="group-body"></div>
+  </div>
   <div id="address-page" hidden>
     <button type="button" class="back">← Back</button>
     <h2>My addresses</h2>
@@ -630,10 +666,11 @@
   <div id="genie" hidden>
     <div id="g-board" aria-label="Matching dishes" hidden></div>
     <div class="chat">
-    <div class="g-top"><button class="back">← Back</button><span><button type="button" id="g-matches" hidden>📋 Dishes</button><button type="button" id="g-list">My chats</button><button type="button" id="g-save">Save</button><button type="button" id="g-new">New chat</button></span></div>
-    <div id="g-lang" role="group" aria-label="Chat language"><button type="button" data-lang="en" aria-pressed="false">English</button><button type="button" data-lang="hi" aria-pressed="false">Hinglish</button></div>
+    <div class="g-top"><button class="back">← Back</button><span><button type="button" id="g-matches" hidden>📋 Dishes</button><button type="button" id="g-list">My chats</button><button type="button" id="g-save">Save</button><button type="button" id="g-new">New chat</button><button type="button" id="g-group">👥 Group</button></span></div>
+    <div id="g-lang" role="group" aria-label="Chat language"><button type="button" data-lang="en" aria-pressed="false">English</button><button type="button" data-lang="hi" aria-pressed="false">Hinglish</button><button type="button" id="g-sound" aria-pressed="false">🔈 Read aloud</button></div>
+    <div id="g-loading" role="status" hidden><span class="lamp">🧞</span><p></p><span class="dots"><i></i><i></i><i></i></span></div>
     <div id="g-log" aria-live="polite">
-      <div class="g-hello"><img src="img/cat.jpg" alt="Genie the cat"><p>Hi! I'm Genie. Pick English or Hinglish above, and switch any time. Try “something spicy under ₹300, no peanuts”.</p></div>
+      <div class="g-hello"><img src="img/cat.jpg" alt="Genie the cat"><div class="g-first"><p id="g-now-line">Hi! I'm Genie. What shall we eat?</p><div id="g-now"></div><p class="muted" id="g-tip">Or just tell me what you feel like, like “something spicy under ₹300, no peanuts”. Pick English or Hinglish above, and switch any time.</p></div></div>
     </div>
     <details id="g-cart" hidden open><summary></summary><ul></ul></details>
     <form id="g-form"><input id="g-text" placeholder="Tell Genie what you want" maxlength="500" autocomplete="off" aria-label="Message Genie"><button type="button" id="g-mic" aria-label="Speak your message" title="Speak">🎤</button><button id="g-send">Send</button></form>
@@ -695,7 +732,8 @@
 
   const tab = (id) => {
     sessionStorage.setItem('page', id);
-    for (const t of ['home', 'menu', 'profile', 'genie', 'checkout-page', 'orders-page', 'address-page']) $('#' + t).hidden = t !== id;
+    if (id !== 'genie') gHush();
+    for (const t of ['home', 'menu', 'profile', 'genie', 'checkout-page', 'orders-page', 'address-page', 'group-page']) $('#' + t).hidden = t !== id;
     $('#go-home').toggleAttribute('aria-current', id === 'home' || id === 'menu');
     $('#go-genie').toggleAttribute('aria-current', id === 'genie');
     $('#go-orders').toggleAttribute('aria-current', id === 'orders-page');
@@ -873,7 +911,7 @@
   $('#filter').addEventListener('input', () => { listRestaurants(); renderDishHits(); });
   $('#back').onclick = $('#go-home').onclick = () => { say(''); tab('home'); };
   document.querySelectorAll('.back').forEach((b) => { b.onclick = $('#go-home').onclick; });
-  $('#go-genie').onclick = $('.to-genie').onclick = () => { say(''); tab('genie'); scrollTo(0, 0); };
+  $('#go-genie').onclick = $('.to-genie').onclick = () => { say(''); tab('genie'); scrollTo(0, 0); gOpen(); };
   const browse = () => { $('#go-home').onclick(); $('#categories').scrollIntoView({ behavior: 'smooth' }); };
   $('#all').onclick = () => $('#categories button').click();
   $('#browse').onclick = () => $('#categories').scrollIntoView({ behavior: 'smooth' });
@@ -905,10 +943,60 @@
   const gAdd = (node) => { $('#g-log').append(node); gDown(); return node; };
   const gClear = () => $('#g-log').replaceChildren($('#g-log .g-hello'));
   let gLang = null; // 'en' or 'hi', once chosen
+  let gNow = null; // what suits this time of day
+  function gNowDraw() {
+    const hi = gLang === 'hi';
+    $('#g-now-line').textContent = gNow ? gNow[hi ? 'hi' : 'en'] : hi ? 'Hi! Main Genie hoon. Aaj kya khaoge?' : "Hi! I'm Genie. What shall we eat?";
+    $('#g-tip').textContent = hi
+      ? 'Ya bas batao kya mann hai, jaise “kuch spicy 300 ke andar, peanut nahi”. Upar se English ya Hinglish kabhi bhi badlo.'
+      : 'Or just tell me what you feel like, like “something spicy under ₹300, no peanuts”. Pick English or Hinglish above, and switch any time.';
+    $('#g-now').replaceChildren(...(gNow?.cards ?? []).map((c) => {
+      const card = make('div', '', 'g-pick');
+      const what = gButton('', () => gSend(c.name), 'g-what');
+      what.append(make('strong', c.dish), make('small', `${money(c.price)} · ★ ${c.rating} · ${c.restaurant}`));
+      what.title = 'See more places';
+      card.append(what, gButton('Add', () => cartTask(async () => {
+        useCart(await call('/api/cart/items', { restaurantId: c.restaurantId, dishId: c.dishId, quantity: 1 }));
+        toast(`${c.dish} added to your cart`);
+      }), 'g-plus'));
+      return card;
+    }));
+  }
+  // a short reminder under an older chat
+  function gLater() {
+    if (!gNow?.cards?.length) return;
+    const row = make('div', '', 'g-row g-later');
+    row.style.flexWrap = 'wrap';
+    row.append(make('span', gNow[gLang === 'hi' ? 'hi' : 'en']),
+      ...gNow.cards.map((c) => gButton(`${c.name} · ${money(c.price)}`, () => gSend(c.name))));
+    gAdd(row);
+  }
+
+  // a short wait with a friendly line while the chat is fetched
+  let gOpening = false;
+  async function gOpen() {
+    if (gBusy || gOpening) return;
+    gOpening = true;
+    const lines = gLang === 'hi' || localStorage.getItem('genieLang') === 'hi'
+      ? ['Lamp ghis rahe hain… chat aa rahi hai', 'Kitchen garam ho raha hai…']
+      : ['Rubbing the lamp… loading your chat', 'Warming up the kitchen…', 'Plating your chat, chef style…'];
+    $('#g-loading p').textContent = lines[Math.floor(Math.random() * lines.length)];
+    $('#g-loading').hidden = false;
+    $('#g-log').hidden = true;
+    const pause = new Promise((ok) => setTimeout(ok, 900));
+    try { await gLoad(); } catch (e) { toast(e.message); }
+    await pause;
+    $('#g-loading').hidden = true;
+    $('#g-log').hidden = false;
+    // a new chat starts at the suggestions, an old one at its last message
+    if ($('#g-log').children.length > 1) gDown(); else $('#g-log').scrollTop = 0;
+    gOpening = false;
+  }
   const gSetLang = (lang) => {
     gLang = lang;
     if (lang) localStorage.setItem('genieLang', lang);
-    $('#g-lang').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.lang === lang));
+    $('#g-lang').querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.lang === lang));
+    gNowDraw();
   };
   $('#g-lang').onclick = (e) => {
     const { lang } = e.target.dataset;
@@ -916,6 +1004,174 @@
     gSetLang(lang);
     toast(lang === 'hi' ? 'Ab Genie Hinglish mein baat karega' : 'Genie will reply in English');
     call('/api/genie/language', { lang }).catch(() => {}); // it is also sent with the next message
+  };
+
+  // ---------- read the reply aloud: words appear as they are spoken ----------
+  // The website's voice first. If it fails, is slow or is used up, the computer's own voice
+  let gSound = localStorage.getItem('genieSound') === 'on';
+  const gPlayer = new Audio();
+  const SILENT = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==';
+  let gQueue = Promise.resolve();
+  let gRound = 0; // goes up to drop everything still waiting to be spoken
+  let gSiteBack = 0; // when the website voice may be tried again
+  let gSkip = () => {}; // ends the wait for the sound playing now
+  let gNote = '';
+  const gPending = new Set(); // words still waiting for their voice
+
+  const gTell = (note) => { if (note !== gNote) toast(note); gNote = note; };
+  // browsers allow sound only after a click, so the player is opened during one
+  const gUnlock = () => {
+    if (!gSound) return;
+    gPlayer.src = SILENT;
+    gPlayer.play().catch(() => {});
+  };
+  // stops the voice; words that were waiting for it are shown at once
+  function gHush() {
+    gRound++;
+    gPlayer.pause();
+    window.speechSynthesis?.cancel();
+    gSkip();
+    gQueue = Promise.resolve();
+    gPending.forEach((showAll) => showAll());
+    gPending.clear();
+  }
+  // words as a person would say them: no stars, emojis or order numbers
+  const gPlain = (raw) => raw.replace(/\*\*/g, '').replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '')
+    .replace(/#[0-9A-F]{8}\b/g, '').replace(/(?:₹|\bRs\.?)\s*(\d+)/gi, '$1 rupees').replace(/★\s*/g, 'rated ')
+    .replace(/\(yes\/no\)/gi, 'Yes or no?').replace(/×/g, '').trim().replace(/\n+/g, '. ')
+    .replace(/\s+/g, ' ').replace(/ ([.!?:,])/g, '$1').replace(/([.!?:,])\./g, '$1');
+
+  async function gFetchSound(text) {
+    if (Date.now() < gSiteBack) return null;
+    try {
+      const res = await fetch('/api/genie/speak', { method: 'POST', signal: AbortSignal.timeout(7000),
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token')}` },
+        body: JSON.stringify({ text }) });
+      if (res.ok) {
+        const sound = await res.blob();
+        if (sound.size > 200) return URL.createObjectURL(sound);
+      }
+      if ([429, 503].includes(res.status)) gSiteBack = Date.now() + 600000; // used up: ask again in 10 minutes
+      gTell(res.status === 429 ? "Today's website voice is used up. Using your computer's voice"
+        : `The website voice failed (${res.status}). Using your computer's voice`);
+    } catch {
+      gTell("The website voice is slow. Using your computer's voice");
+    }
+    return null;
+  }
+
+  // plays one sound; progress(0 to 1) says how far it has got
+  const gPlay = (url, progress) => new Promise((ok, no) => {
+    let tick;
+    let over = false;
+    const end = (how) => { over = true; clearInterval(tick); clearTimeout(stuck); how(); };
+    const stuck = setTimeout(() => end(ok), 60000);
+    gSkip = () => end(ok);
+    gPlayer.onended = gSkip;
+    gPlayer.onerror = () => end(no);
+    gPlayer.src = url;
+    gPlayer.play().then(() => {
+      if (over) return;
+      gTell('🔊 Speaking with the website voice');
+      tick = setInterval(() => progress(gPlayer.currentTime / (gPlayer.duration || 10)), 80);
+    }, () => end(no));
+  });
+  // the computer's voice. If the browser stays silent, the words are not held back
+  const gBrowserSay = (text, progress) => new Promise((ok) => {
+    if (!window.speechSynthesis) { gTell('This browser cannot read aloud'); return ok(); }
+    const line = new SpeechSynthesisUtterance(text);
+    line.lang = 'en-IN';
+    line.voice = speechSynthesis.getVoices().find((v) => v.lang.replace('_', '-') === 'en-IN') ?? null;
+    let tick;
+    const end = () => { clearInterval(tick); clearTimeout(silent); clearTimeout(stuck); ok(); };
+    const silent = setTimeout(() => { gTell('Your browser made no sound. Try Chrome or Edge'); end(); }, 2500);
+    const stuck = setTimeout(end, text.length * 120 + 5000);
+    line.onstart = () => {
+      clearTimeout(silent);
+      const from = Date.now();
+      tick = setInterval(() => progress((Date.now() - from) / (text.length * 65)), 80);
+    };
+    line.onend = line.onerror = gSkip = end;
+    speechSynthesis.speak(line);
+  });
+
+  // speaks a piece of a reply. show(part) puts that much of it on screen, in step with the voice
+  function gSay(raw, show = () => {}) {
+    const text = gPlain(raw).slice(0, 600);
+    if (!gSound || !/[a-z0-9]/i.test(text)) return show(1);
+    const round = gRound;
+    const showAll = () => show(1);
+    gPending.add(showAll);
+    const sound = gFetchSound(text); // asked at once, so the next piece is ready in time
+    gQueue = gQueue.then(async () => {
+      const url = await sound;
+      if (round === gRound) {
+        try {
+          if (!url) throw new Error('no website voice');
+          await gPlay(url, show);
+        } catch {
+          if (round === gRound) await gBrowserSay(text, show);
+        }
+      }
+      if (url) URL.revokeObjectURL(url);
+      showAll();
+      gPending.delete(showAll);
+    });
+  }
+
+  // one reply bubble on screen. With the voice off it fills as the words arrive
+  function gReply(node) {
+    let raw = '';
+    let spoken = 0; // letters given to the voice
+    let seen = 0; // letters on screen
+    const round = gRound;
+    const quiet = () => !gSound || gRound !== round;
+    const draw = (upTo) => {
+      if (upTo <= seen && upTo < raw.length) return;
+      seen = Math.max(seen, upTo);
+      const part = raw.slice(0, seen);
+      gRich(node, part.split('**').length % 2 ? part : `${part}**`); // no loose stars half way
+      gDown();
+    };
+    const say = (upTo) => {
+      const from = spoken;
+      if (upTo <= from) return;
+      spoken = upTo;
+      const piece = raw.slice(from, upTo);
+      gSay(piece, (done) => {
+        const space = piece.indexOf(' ', Math.ceil(piece.length * done * 1.1)); // whole words only
+        draw(done >= 1 || space < 0 ? upTo : from + space);
+      });
+    };
+    return {
+      node,
+      add(text) {
+        raw += text;
+        if (quiet()) return draw(raw.length);
+        if (!seen) node.textContent = '🔊 …';
+        // the first sentence is fetched while the rest is still being written
+        const first = !spoken && raw.match(/^[\s\S]{15,}?[.!?\n](?=\s)/)?.[0];
+        if (first) say(first.length);
+      },
+      finish() { if (quiet()) draw(raw.length); else say(raw.length); },
+    };
+  }
+
+  function gSoundDraw() {
+    $('#g-sound').textContent = gSound ? '🔊 Reading aloud' : '🔈 Read aloud';
+    $('#g-sound').setAttribute('aria-pressed', gSound);
+  }
+  gSoundDraw();
+  $('#g-sound').onclick = () => {
+    gHush();
+    gSound = !gSound;
+    localStorage.setItem('genieSound', gSound ? 'on' : 'off');
+    gSoundDraw();
+    gNote = '';
+    gSiteBack = 0;
+    if (!gSound) return toast('Voice is off');
+    gUnlock();
+    gSay('Voice is on'); // a quick test you can hear
   };
 
   // **words** become bold. Built from text nodes, so nothing in a reply can run as HTML
@@ -926,8 +1182,10 @@
     const box = $('#g-cart');
     const total = cart.lines.reduce((sum, l) => sum + l.qty * l.price, 0);
     box.hidden = !cart.lines.length;
-    box.querySelector('summary').textContent = `Cart · ${money(total)}${cart.rname ? ' · ' + cart.rname : ''}`;
-    box.querySelector('ul').replaceChildren(...cart.lines.map((l) => make('li', `${l.qty} × ${l.name}: ${money(l.qty * l.price)}`)));
+    box.querySelector('summary').textContent = `${group ? 'Group cart' : 'Cart'} · ${money(total)}${cart.rname ? ' · ' + cart.rname : ''}`;
+    const line = (l) => make('li', `${l.qty} × ${l.name}: ${money(l.qty * l.price)}`);
+    box.querySelector('ul').replaceChildren(...(!group ? cart.lines.map(line) : group.people.flatMap((p) => [
+      make('strong', `${p.you ? 'You' : p.name}: ${spentText(p)}`), ...cart.lines.filter((l) => l.memberId === p.id).map(line)])));
   }
 
   // Left side: matching dishes shop by shop, suggestions highlighted
@@ -949,7 +1207,7 @@
       const items = make('div', '', 'g-items');
       items.append(...shop.dishes.map((d) => {
         const card = make('div', '', d.tags ? 'g-card pick' : 'g-card');
-        const line = cart.lines.find((l) => l.id === d.id);
+        const line = cart.lines.find((l) => l.id === d.id && l.mine);
         card.append(...(d.tags || []).map((t) => make('span', t, 'g-tag')), marks(d), make('strong', d.name),
           make('span', `${money(d.price)} · ★ ${d.rating}${d.spice_level >= 3 ? ' · 🌶 spicy' : ''}`),
           line ? stepper(line) : gButton('Add', () => addDish(d, shop)));
@@ -971,7 +1229,7 @@
   function gBill(b, canConfirm) {
     const card = make('div', '', 'g-bill');
     card.append(make('strong', `Bill from ${b.restaurant.name}`),
-      ...b.items.map((i) => make('div', `${i.quantity} × ${lineName(b, i)}: ${money(i.lineTotal)}`)),
+      ...billItems(b, (i) => make('div', `${i.quantity} × ${lineName(b, i)}: ${money(i.lineTotal)}`)),
       make('div', `${feeName(b)} ${money(b.deliveryFee)} · GST ${money(b.gst)}`),
       make('strong', `Total ${money(b.total)}`),
       ...(b.overBudgetBy ? [make('div', `${money(b.overBudgetBy)} over your budget`)] : []));
@@ -1027,6 +1285,16 @@
       gAdd(box);
     }
     else if (e.type === 'budget') gBudget(e);
+    else if (e.type === 'link') gAdd(linkCard(e.code));
+    else if (e.type === 'groupform') {
+      if (group) return;
+      $('#g-log').querySelectorAll('.group-form').forEach((n) => n.remove());
+      gAdd(groupForm(async (data) => {
+        const made = await call('/api/genie/group', data);
+        useCart(made.cart);
+        await gLoad();
+      }));
+    }
     else if (e.type === 'error') gAdd(make('div', e.text, 'g-msg g-bad'));
   }
 
@@ -1044,10 +1312,12 @@
     $('#g-save').textContent = gSaved ? 'Saved ✓' : 'Save';
     gClear();
     useCart(data.cart); // first, so budget notes know the saved budget
+    gNow = data.suggest;
     gSetLang(data.lang ?? localStorage.getItem('genieLang'));
     const lastBill = data.view.findLast((e) => e.type === 'bill');
     for (const e of data.view) gShow(e, data.canConfirm && e === lastBill);
     if (data.canRetry) gRetry();
+    else if (data.view.length && !data.busy) gLater();
     gBoard(data.board);
     gDown();
     if (data.busy) {
@@ -1059,14 +1329,16 @@
   async function gSend(text, retry = false) {
     if (gBusy || (!text && !retry)) return;
     gBusy = true;
+    gHush(); // stop reading the old reply
+    gUnlock();
     $('#g-send').disabled = true;
     $('#g-log').querySelectorAll('.g-actions, .g-ask').forEach((n) => n.remove()); // old bills cannot be confirmed
-    $('#g-log').querySelectorAll('.g-again').forEach((n) => n.remove());
+    $('#g-log').querySelectorAll('.g-again, .g-later').forEach((n) => n.remove());
     if (retry) $('#g-log').querySelectorAll('.g-bad').forEach((n) => n.remove());
     else gAdd(make('div', text, 'g-msg g-user'));
     const thinking = gAdd(make('div', '👨‍🍳 Cooking up a reply…', 'g-step'));
     let bubble = null;
-    let raw = '';
+    const finish = () => { bubble?.finish(); bubble = null; };
     try {
       const res = await fetch('/api/genie/chat', { method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token')}` },
@@ -1085,18 +1357,24 @@
           const e = JSON.parse(part.slice(6));
           if (e.type === 'retry') thinking.textContent = `🍳 That one got burnt, cooking again (${e.attempt} of ${e.of})…`;
           else if (e.type === 'text') {
-            if (!bubble) { bubble = gAdd(make('div', '', 'g-msg g-bot')); raw = ''; }
-            raw += e.text;
-            gRich(bubble, raw);
+            bubble ??= gReply(gAdd(make('div', '', 'g-msg g-bot')));
+            bubble.add(e.text);
             gDown();
-          } else if (e.type === 'reset') { bubble?.remove(); bubble = null; }
+          } else if (e.type === 'reset') { if (bubble) gHush(); bubble?.node.remove(); bubble = null; }
           else if (e.type === 'cart') useCart(e.cart);
           else if (e.type === 'lang') gSetLang(e.lang);
           else if (e.type === 'board') gBoard(e.board);
-          else { bubble = null; gShow(e); if (e.retry) gRetry(); }
+          else {
+            finish();
+            gShow(e);
+            if (e.type === 'order') gSay(`${e.hi ? 'Order place ho gaya' : 'Order placed'}. Total ${e.order.total} rupees.`);
+            if (e.retry) gRetry();
+          }
         }
       }
+      finish();
     } catch (err) {
+      finish();
       gAdd(make('div', err.message, 'g-msg g-bad'));
       const box = make('div', '', 'g-row g-again');
       box.append(gButton('↻ Reload chat', () => gLoad().catch((e) => toast(e.message))));
@@ -1118,6 +1396,7 @@
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
     catch { return toast('Please allow the microphone to speak'); }
     finally { mic.disabled = false; }
+    gHush(); // or the microphone hears Genie
     const chunks = [];
     const started = Date.now();
     recorder = new MediaRecorder(stream);
@@ -1152,7 +1431,7 @@
 
   $('#g-form').onsubmit = (e) => {
     e.preventDefault();
-    if (gBusy) return;
+    if (gBusy || gOpening) return;
     const text = $('#g-text').value.trim();
     $('#g-text').value = '';
     gSend(text);
@@ -1160,6 +1439,7 @@
 
   // Runs "New chat" or "Open". An unsaved chat is only dropped if the user says so
   async function gLeave(url) {
+    gHush();
     try {
       await call(url, {});
     } catch (err) {
@@ -1219,17 +1499,29 @@
   // The real cart lives on the server. This is only the copy shown on screen
   let cart = emptyCart();
 
+  let group = null; // set while ordering with friends
+  let cartSeen = '';
+  let budgetSeen = null;
   function useCart(data) {
+    const limits = `${data.budget}|${data.group?.left}`;
+    if (budgetSeen !== null && budgetSeen !== limits && !$('#genie').hidden)
+      call('/api/genie/suggest').then((now) => { gNow = now; gNowDraw(); }).catch(() => {});
+    budgetSeen = limits;
+    const was = group;
+    group = data.group ?? null;
+    cartSeen = JSON.stringify(data);
+    if (was?.role === 'friend' && !group) toast(`You are no longer in ${was.ownerName}'s group. If it was ordered, see My orders`);
     budget = data.budget;
     cart = data.restaurant ? {
       rid: data.restaurant.id, rname: data.restaurant.name,
       lines: data.items.map((i) => ({ id: i.dishId, name: i.name, price: i.price, veg: i.veg_type,
-        qty: i.quantity, problem: i.problem, shop: i.restaurant })),
+        qty: i.quantity, problem: i.problem, shop: i.restaurant, memberId: i.personId, mine: i.mine !== false, note: i.note })),
       shops: data.restaurants?.length || 1,
     } : emptyCart();
     renderCart();
     gCartPanel();
     gBoardDraw();
+    drawGroup();
     if (currentMenu && !$('#menu').hidden) renderDishes();
   }
 
@@ -1248,15 +1540,15 @@
     minus.type = plus.type = 'button';
     minus.setAttribute('aria-label', `One less ${line.name}`);
     plus.setAttribute('aria-label', `One more ${line.name}`);
-    minus.onclick = () => change(line.id, -1);
-    plus.onclick = () => change(line.id, 1);
+    minus.onclick = () => change(line, -1);
+    plus.onclick = () => change(line, 1);
     box.append(minus, make('span', String(line.qty)), plus);
     return box;
   }
 
   function dishControl(d) {
     if (!currentMenu.is_open) return make('span', 'Closed now', 'shut-label');
-    const line = cart.lines.find((l) => l.id === dishId(d));
+    const line = cart.lines.find((l) => l.id === dishId(d) && l.mine);
     if (line) return stepper(line);
     const add = make('button', 'Add', 'add');
     add.type = 'button';
@@ -1275,13 +1567,14 @@
     });
   }
 
-  function change(id, delta) {
+  function change({ id, memberId }, delta) {
     cartTask(async () => {
-      const line = cart.lines.find((l) => l.id === id);
+      const line = cart.lines.find((l) => l.id === id && l.memberId === memberId);
       if (!line) return;
       const qty = line.qty + delta;
       const url = `/api/cart/items/${encodeURIComponent(id)}`;
-      useCart(await (qty < 1 ? call(url, undefined, 'DELETE') : call(url, { quantity: qty }, 'PATCH')));
+      useCart(await (qty < 1 ? call(memberId ? `${url}?memberId=${memberId}` : url, undefined, 'DELETE')
+        : call(url, { quantity: qty, memberId }, 'PATCH')));
     });
   }
 
@@ -1296,14 +1589,22 @@
     $('#cart-lines').hidden = !count;
     $('#cart footer').hidden = !count;
     $('#cart-rest').textContent = count ? `from ${cart.rname} \u2192` : '';
-    $('#cart-lines').replaceChildren(...cart.lines.map((l) => {
+    const cartLine = (l) => {
       const li = make('li', '');
       const info = make('span', l.name, 'nm');
       info.append(make('small', l.problem || `${l.shop} · ${money(l.price)} each`));
+      if (l.note) info.append(make('small', `⚠️ ${l.note}`, 'warn'));
       if (l.veg) info.append(foodMark(l.veg));
-      li.append(info, make('span', money(l.price * l.qty), 'lt'), stepper(l));
+      // a friend changes only their own food; the owner can change everyone's
+      li.append(info, make('span', money(l.price * l.qty), 'lt'),
+        group?.role === 'friend' && !l.mine ? make('span', `× ${l.qty}`) : stepper(l));
       return li;
-    }));
+    };
+    $('#cart-lines').replaceChildren(...(!group ? cart.lines.map(cartLine) : group.people.flatMap((p) => {
+      const head = make('li', '', 'person-head');
+      head.append(make('span', p.you ? 'Your food' : `${p.name}'s food`), make('span', spentText(p)));
+      return [head, ...cart.lines.filter((l) => l.memberId === p.id).map(cartLine)];
+    })));
     $('#cart-sub').textContent = money(total);
     if (document.activeElement !== $('#budget-input')) $('#budget-input').value = budget || '';
     $('#budget-val').textContent = budget ? `Budget ${money(budget)}` : 'Set a budget';
@@ -1314,6 +1615,219 @@
       : total > budget ? `${money(total - budget)} over your usual budget of ${money(budget)}`
       : `Within your usual budget of ${money(budget)}`;
     hint.textContent += fees;
+    $('#budget-row').hidden = Boolean(group);
+    $('#checkout').hidden = group?.role === 'friend';
+    $('#cart-clear').textContent = group ? 'Clear my food' : 'Clear cart';
+    $('#cart-group').textContent = !group ? '👥 Group order' : group.role === 'owner' ? '👥 Your group' : `👥 ${group.ownerName}'s group`;
+    if (!group) return;
+    if (group.role === 'friend') $('#budget-val').textContent = budget ? `Limit ${money(budget)}` : 'Group order';
+    hint.classList.toggle('over', group.role === 'owner' ? group.people.some((p) => p.over) : group.left !== null && group.left <= 0);
+    hint.textContent = group.role === 'owner'
+      ? `Delivery: ${group.bill.drops} × ₹49. Bill with GST: ${money(group.bill.total)}`
+      : `${leftText(group)} Only ${group.ownerName} can place the order. Bill so far: ${money(group.bill.total)}`;
+  }
+
+  // ---------- group orders ----------
+  const spentText = (p) => (p.limit ? `${money(p.subtotal)} of ${money(p.limit)}` : money(p.subtotal))
+    + (p.over ? ` (${money(p.over)} over)` : '');
+  const leftText = (g) => {
+    if (g.budgetType === 'none') return 'No budget limit.';
+    if (g.left === null) return `Waiting for ${g.ownerName} to set your limit.`;
+    return `${money(Math.max(0, g.left))} left of ${g.budgetType === 'shared' ? "the friends' budget" : 'your limit'}.`;
+  };
+  const joinLink = (code) => `${location.origin}/?join=${code}`;
+  const addedByPerson = () => group.people.flatMap((p) => {
+    const head = make('div', '', 'person-head');
+    head.append(make('span', p.you ? 'Your food' : `${p.name}'s food`), make('span', spentText(p)));
+    const mine = cart.lines.filter((l) => l.memberId === p.id);
+    return [head, ...(mine.length ? mine.map((l) => make('div', `${l.qty} × ${l.name}: ${money(l.qty * l.price)}`)) : [make('div', 'Nothing added yet', 'muted')])];
+  });
+
+  function linkCard(code) {
+    const card = make('div', '', 'g-bill g-link');
+    if (group?.code !== code) {
+      card.append(make('div', 'This group link has closed.', 'muted'));
+      return card;
+    }
+    const input = Object.assign(make('input', ''), { value: joinLink(code), readOnly: true });
+    input.setAttribute('aria-label', 'Group link');
+    const copy = gButton('Copy link', async () => {
+      try { await navigator.clipboard.writeText(input.value); toast('Link copied'); }
+      catch { input.select(); toast('Press Ctrl+C to copy'); }
+    });
+    card.append(make('strong', '👥 Your group link'), input,
+      make('div', 'Friends paste it in their Genie chat or Group page. It works for 6 hours.', 'muted'), copy,
+      ...($('#group-page').hidden ? [gButton('Manage group', openGroup)] : []));
+    return card;
+  }
+
+  // the questions asked before a link is made (and to change the settings later)
+  function groupForm(send, now) {
+    const form = make('form', '', 'bill group-form');
+    const select = (options, value) => {
+      const box = make('select', '');
+      box.append(...options.map(([v, text]) => Object.assign(make('option', text), { value: v })));
+      if (value !== undefined) box.value = value;
+      return box;
+    };
+    const number = (value) => Object.assign(make('input', ''), { type: 'number', min: 1, max: 100000, value: value ?? '', placeholder: '₹' });
+    const field = (label, control) => {
+      const box = make('label', '', 'g-field');
+      box.append(make('span', label), control);
+      return box;
+    };
+    const count = select(Array.from({ length: 10 }, (_, i) => [i + 1, `${i + 1} friend${i ? 's' : ''}`]), now?.maxFriends);
+    const delivery = select([['owner', 'Everything to my address'], ['each', "Each person's food to their own address"]], now?.delivery);
+    const type = select([['none', 'No budget limit'], ['shared', 'One budget for all friends together'],
+      ['each', 'The same limit for each friend'], ['later', "I will set each friend's limit after they join"]], now?.budgetType);
+    const amount = number(now?.budget);
+    const own = number(now?.ownerBudget);
+    const amountField = field('Budget for friends (₹)', amount);
+    const showAmount = () => { amountField.hidden = !['shared', 'each'].includes(type.value); amount.required = !amountField.hidden; };
+    type.onchange = showAmount;
+    showAmount();
+    const button = make('button', now ? 'Save changes' : 'Create link', 'small-btn g-send');
+    form.append(field('How many friends can join?', count), field('Where should the food go?', delivery),
+      field('Budget for friends (food price, before delivery and GST)', type), amountField,
+      field('Your own budget (only a warning, you can leave it empty)', own), button);
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      button.disabled = true;
+      try {
+        await send({ maxFriends: Number(count.value), delivery: delivery.value, budgetType: type.value,
+          budget: amount.value, ownerBudget: own.value });
+      } catch (err) { toast(err.message); }
+      button.disabled = false;
+    };
+    return form;
+  }
+
+  const groupTask = (url, body, method, done) => cartTask(async () => {
+    useCart(await call(url, body, method));
+    if (done) toast(done);
+    drawGroup(true);
+  });
+
+  async function showInvite(code, box) {
+    try {
+      const i = await call(`/api/group/invite/${encodeURIComponent(code)}`);
+      const card = make('div', '', 'bill');
+      card.append(make('strong', `Join ${i.ownerName}'s group?`),
+        make('p', `${i.ownerName} pays and places the order, and will see your name, food, diet and allergies${i.delivery === 'each' ? ' and address' : ''}.`),
+        make('p', i.delivery === 'each' ? 'Your food comes to your own address.' : `All food goes to ${i.ownerName}'s address.`, 'muted'),
+        gButton('Yes, connect', () => cartTask(async () => {
+          const data = await call('/api/group/join', { code: i.code });
+          sessionStorage.removeItem('join');
+          useCart(data);
+          drawGroup(true);
+          toast(`You are in ${i.ownerName}'s group`);
+        }), 'small-btn'),
+        gButton('No thanks', () => { sessionStorage.removeItem('join'); box.replaceChildren(); }, 'small-btn'));
+      box.replaceChildren(card);
+    } catch (err) {
+      sessionStorage.removeItem('join');
+      box.replaceChildren(make('p', err.message, 'bill warn'));
+    }
+  }
+
+  let groupShown = '';
+  function drawGroup(force) {
+    const box = $('#group-body');
+    if ($('#group-page').hidden) return;
+    const state = JSON.stringify([group, cart.lines]);
+    // do not redraw while something is being typed
+    if (!force && (state === groupShown || (box.contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName)))) return;
+    groupShown = state;
+
+    if (!group) {
+      const invite = make('div', '');
+      const share = make('div', '', 'bill');
+      share.append(make('strong', 'Share your cart'), make('p', 'Make a link. Friends add their food to your cart and you pay.', 'muted'));
+      const paste = Object.assign(make('input', ''), { placeholder: "Paste a friend's link here" });
+      paste.setAttribute('aria-label', "Friend's group link");
+      const join = make('div', '', 'bill');
+      join.append(make('strong', "Join a friend's cart"), paste, gButton('Check link', () => {
+        const text = paste.value.trim();
+        if (text) showInvite(text.match(/join=([A-Za-z0-9]{8})/)?.[1] ?? text, invite);
+      }, 'small-btn'));
+      box.replaceChildren(invite, share,
+        groupForm(async (data) => { useCart(await call('/api/group', data)); drawGroup(true); }), join);
+      if (sessionStorage.getItem('join')) showInvite(sessionStorage.getItem('join'), invite);
+      return;
+    }
+
+    const bill = make('div', '', 'bill');
+    bill.append(make('strong', group.role === 'owner' ? 'Group cart' : `${group.ownerName}'s group cart`), ...addedByPerson(),
+      make('p', `Food ${money(group.bill.subtotal)} · Delivery ${money(group.bill.deliveryFee)} · GST ${money(group.bill.gst)}`, 'muted'),
+      make('strong', `Total ${money(group.bill.total)}`), make('div', ''),
+      gButton('Open cart', () => { openPanel('#cart'); }, 'small-btn'),
+      gButton('Add food', () => { tab('home'); browse(); }, 'small-btn'));
+    const where = group.delivery === 'each' ? "Each person's food goes to their own address." : `All food goes to ${group.role === 'owner' ? 'your' : `${group.ownerName}'s`} address.`;
+
+    if (group.role === 'friend') {
+      const rules = make('div', '', 'bill');
+      rules.append(make('strong', `You are in ${group.ownerName}'s group`), make('p', leftText(group)), make('p', where, 'muted'),
+        make('p', `You can add and remove your own food and see the bill. Only ${group.ownerName} can place or cancel the order.`, 'muted'),
+        gButton('Leave group', async () => {
+          if (!(await askUser('Leave this group? Your food in it will be removed.', 'Leave'))) return;
+          group = null;
+          groupTask('/api/group', undefined, 'DELETE', 'You left the group');
+        }, 'small-btn'));
+      return box.replaceChildren(rules, bill);
+    }
+
+    const friends = make('div', '', 'bill');
+    friends.append(make('strong', `Friends joined: ${group.friends} of ${group.maxFriends}`), make('p', where, 'muted'));
+    for (const p of group.people.filter((p) => !p.owner)) {
+      const row = make('div', '', 'friend-row');
+      row.append(make('strong', p.name), make('div', `${p.diet}${p.allergens.length ? ` · allergic to ${p.allergens.join(', ')}` : ' · no allergies'}`, 'muted'),
+        make('div', spentText(p), p.over ? 'warn' : ''));
+      if (['each', 'later'].includes(group.budgetType)) {
+        const limit = Object.assign(make('input', ''), { type: 'number', min: 1, max: 100000, value: p.limit ?? '', placeholder: 'Limit ₹' });
+        limit.setAttribute('aria-label', `Limit for ${p.name}`);
+        row.append(limit, gButton(p.limit === null ? 'Set limit' : 'Change limit',
+          () => groupTask(`/api/group/members/${p.id}`, { limit: limit.value }, 'PATCH', 'Limit saved'), 'small-btn'));
+      }
+      row.append(gButton('Remove', async () => {
+        if (await askUser(`Remove ${p.name} and their food?`, 'Remove')) groupTask(`/api/group/members/${p.id}`, undefined, 'DELETE');
+      }, 'small-btn'));
+      friends.append(row);
+    }
+    const settings = make('details', '');
+    settings.append(make('summary', 'Change group settings'),
+      groupForm(async (data) => { useCart(await call('/api/group', data, 'PATCH')); toast('Saved'); drawGroup(true); }, group));
+    box.replaceChildren(linkCard(group.code), friends, bill, settings, gButton('End group', async () => {
+      if (await askUser('End the group? Friends and their food are removed. Your food stays.', 'End group'))
+        groupTask('/api/group', undefined, 'DELETE', 'Group ended');
+    }, 'small-btn'));
+  }
+
+  function openGroup() {
+    closePanels();
+    say('');
+    tab('group-page');
+    scrollTo(0, 0);
+    groupShown = '';
+    cartTask(async () => { useCart(await call('/api/cart')); drawGroup(true); });
+  }
+  $('#cart-group').onclick = $('#g-group').onclick = openGroup;
+  // friends' food shows up by itself while a group is open
+  setInterval(() => {
+    if (!group || document.hidden || gBusy) return;
+    cartTask(async () => {
+      const data = await call('/api/cart');
+      if (JSON.stringify(data) !== cartSeen) useCart(data);
+    });
+  }, 4000);
+
+  // ---------- small helpers for bills ----------
+  // a bill or an order, split by person when friends ordered together
+  function billItems(b, row) {
+    if (!b.people) return b.items.map(row);
+    return b.people.flatMap((p) => [
+      make('div', `${p.name}${p.owner ? ' (pays)' : ''}`, 'person-head'),
+      ...(p.address ? [make('div', `Deliver to: ${p.address}`, 'person-note')] : []),
+      ...b.items.filter((i) => i.personId === p.id).map(row)]);
   }
 
   // ---------- toast, panels ----------
@@ -1549,10 +2063,10 @@
     box.open = openDetails.has(o.orderId);
     box.ontoggle = () => (box.open ? openDetails.add(o.orderId) : openDetails.delete(o.orderId));
     box.append(make('summary', 'View order details'),
-      ...o.items.map((i) => make('p', `${i.quantity} × ${i.name} (${i.restaurant ?? o.restaurant.name}): ${money(i.lineTotal)}`)),
+      ...billItems(o, (i) => make('p', `${i.quantity} × ${i.name} (${i.restaurant ?? o.restaurant.name}): ${money(i.lineTotal)}`)),
       make('p', `Food ${money(o.subtotal)} · Delivery ${money(o.deliveryFee)} · GST ${money(o.gst)}`),
       make('strong', `Total ${money(o.total)} · ${o.paymentMethod === 'upi' ? 'UPI (demo)' : 'Cash on delivery'}`),
-      ...(o.address ? [make('p', `Deliver to: ${o.address}`)] : []), make('p', `Order ID: ${o.orderId}`, 'muted'));
+      ...(o.address && !o.people ? [make('p', `Deliver to: ${o.address}`)] : []), make('p', `Order ID: ${o.orderId}`, 'muted'));
     return box;
   }
   async function drawOrders() {
@@ -1562,6 +2076,7 @@
       box.append(make('strong', o.restaurant.name), make('p', `Order #${orderCode(o.orderId)}`, 'muted'), make('p', STATUS[o.status], `status ${o.status}`),
         make('p', `${o.items.map((i) => `${i.name} × ${i.quantity}`).join(', ')}`, 'muted'),
         make('p', `${money(o.total)} · ${o.paymentMethod === 'upi' ? 'UPI (demo)' : 'Cash'} · ${new Date(o.createdAt).toLocaleString()}`, 'muted'));
+      if (o.shared) box.append(make('p', `Group order by ${o.ownerName}. Only they can cancel it.`, 'muted'));
       box.append(orderDetails(o));
       if (o.canCancel) {
         const row = make('div', '', 'order-actions');
@@ -1688,13 +2203,16 @@
 
   const many = (bill) => bill.restaurants?.length > 1;
   const lineName = (bill, i) => (many(bill) ? `${i.name} (${i.restaurant})` : i.name);
-  const feeName = (bill) => (many(bill) ? `Delivery (${bill.restaurants.length} shops × ₹49)` : 'Delivery fee');
+  const feeName = (bill) => {
+    if (bill.drops > 1) return `Delivery (${bill.drops} × ₹49)`;
+    return !bill.drops && many(bill) ? `Delivery (${bill.restaurants.length} shops × ₹49)` : 'Delivery fee';
+  };
 
   function showBill(bill, book) {
     $('#co-title').textContent = 'Checkout';
     $('#co-back').hidden = false;
     const box = make('div', '', 'bill');
-    box.append(make('strong', bill.restaurant.name), ...bill.items.map((i) => billRow(`${lineName(bill, i)} × ${i.quantity}`, i.lineTotal)),
+    box.append(make('strong', bill.restaurant.name), ...billItems(bill, (i) => billRow(`${lineName(bill, i)} × ${i.quantity}`, i.lineTotal)),
       billRow('Item total', bill.subtotal, 'line'), billRow(feeName(bill), bill.deliveryFee),
       billRow('GST', bill.gst), billRow('To pay', bill.total, 'line total'));
     if (bill.overBudgetBy) box.append(make('p', `${money(bill.overBudgetBy)} over your usual budget`, 'muted'));
@@ -1819,7 +2337,8 @@
         } else {
           localStorage.setItem('token', reply.token);
           await showUser();
-        gLoad().catch(() => {});
+          gLoad().catch(() => {});
+          if (sessionStorage.getItem('join')) openGroup();
         }
       } catch (err) { say(err.message); }
       button.disabled = false;
@@ -1828,7 +2347,7 @@
 
   $('#logout').addEventListener('click', async () => {
     await call('/api/logout', {}).catch(() => {});
-    gClear(); gBoard(null); $('#g-cart').hidden = true; sessionStorage.removeItem('page');
+    group = null; gHush(); gClear(); gBoard(null); $('#g-cart').hidden = true; sessionStorage.removeItem('page');
     localStorage.removeItem('token');
     location.href = '/';
   });
@@ -1843,13 +2362,23 @@
     show(page());
   });
 
+  // a friend's link: remember the code, then ask after login
+  const joinCode = new URLSearchParams(location.search).get('join');
+  if (joinCode) {
+    sessionStorage.setItem('join', joinCode);
+    history.replaceState(null, '', location.pathname);
+    if (!localStorage.getItem('token')) say("Log in to join your friend's cart");
+  }
+
   // after a refresh, open the page the user was on
   function restorePage() {
     gLoad().catch(() => {});
+    if (sessionStorage.getItem('join')) return openGroup();
     const last = sessionStorage.getItem('page');
     if (last === 'genie') $('#go-genie').click();
     else if (last === 'orders-page') openOrders();
     else if (last === 'address-page') openAddresses();
+    else if (last === 'group-page') openGroup();
     else if (last === 'profile') $('#go-profile').click();
     else if (last === 'menu') openMenu(sessionStorage.getItem('menu'));
   }

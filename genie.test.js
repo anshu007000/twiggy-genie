@@ -1,10 +1,11 @@
+import { viewCart } from './cart.js';
 // Genie tests. A small fake AI stands in for Cohere, so they are free and repeatable
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { setup, query, close } from './db.js';
 import { restaurants, dishes, isSafe, findRestaurants } from './search.js';
-import { chat, ask, isYes, tighten, pickThree, saidAmount, noMatch, onlyLooking, openChat, fixSpelling, addCommand, askedLanguage, languageOf, orderCommand, repeatCommand, transcribe, romanize, saveChat, startNewChat, listChats, reopenChat, deleteChat } from './genie.js';
+import { chat, ask, isYes, tighten, pickThree, saidAmount, noMatch, onlyLooking, openChat, fixSpelling, addCommand, askedLanguage, languageOf, orderCommand, repeatCommand, transcribe, romanize, saveChat, startNewChat, listChats, reopenChat, deleteChat, speak, suggestNow, joinCode, wantsShare, wantsLeave, friendIn, shareCart } from './genie.js';
 
 let replies = []; // what the fake AI answers next, in order
 let asked = 0;
@@ -14,6 +15,11 @@ const isObject = (s) => { try { return JSON.parse(s)?.constructor === Object; } 
 const fake = createServer(async (req, res) => {
   let body = '';
   for await (const part of req) body += part;
+  if (req.url.endsWith('/audio/speech')) {
+    spoken.push({ key: req.headers.authorization, ...JSON.parse(body) });
+    if (req.headers.authorization === 'Bearer used-up') return res.writeHead(429).end('daily limit');
+    return res.writeHead(200, { 'Content-Type': 'audio/mpeg' }).end('mp3');
+  }
   if (req.url.endsWith('/audio/transcriptions')) {
     heard = body;
     if (body.includes('name="language"')) return res.writeHead(400).end('unknown field'); // the second try is plain
@@ -58,6 +64,7 @@ const fake = createServer(async (req, res) => {
 });
 
 const users = [];
+let spoken = [];
 async function makeUser() {
   const { rows } = await query(`INSERT INTO users (email, password_hash, city, address, diet, allergens, budget)
     VALUES ($1, 'x', 'Pune', 'test road', 'nonveg', '{}', 500) RETURNING id, city, address, diet, allergens, budget`,
@@ -75,6 +82,7 @@ const say = async (user, message, script) => {
 
 before(async () => {
   delete process.env.VAAYA_API_KEY; // tests never call a real AI, even with a .env file
+  delete process.env.VAAYA_API_KEY_2;
   await setup();
   await new Promise((ok) => fake.listen(0, ok));
   process.env.LLM_URL = `http://localhost:${fake.address().port}`;
@@ -503,12 +511,13 @@ test('a placed order shows one card, and can be cancelled by its number', async 
 });
 
 test('speech becomes a clean line of text, with no hint sentence sent', async () => {
-  process.env.VAAYA_URL = process.env.LLM_URL;
+  Object.assign(process.env, { VAAYA_URL: process.env.LLM_URL, VAAYA_API_KEY: 'test' });
   assert.equal(await transcribe(Buffer.from('sound'), 'audio/webm;codecs=opus', 'en'), 'Add two biryani please');
   assert.match(heard, /speech\.webm/);
   assert.match(heard, /vaaya\/free/);
   assert.doesNotMatch(heard, /name="prompt"/);
   delete process.env.VAAYA_URL;
+  delete process.env.VAAYA_API_KEY;
 });
 
 test('Hindi speech is written in English letters and understood', () => {
@@ -518,4 +527,84 @@ test('Hindi speech is written in English letters and understood', () => {
   assert.deepEqual(addCommand('Can you order masala dosa'), { quantity: 1, name: 'masala dosa', order: true });
   assert.equal(romanize('बिरयानी ऑर्डर करना है'), 'biryani order karna hai');
   assert.deepEqual(tighten({ diet: 'nonveg', allergens: [] }, romanize('मुझे मूंगफली से एलर्जी है'), { allergens: new Set() }).allergens, ['peanut']);
+});
+
+test('the spare key is used when the first one is used up', async () => {
+  Object.assign(process.env, { VAAYA_URL: process.env.LLM_URL, VAAYA_API_KEY: 'used-up', VAAYA_API_KEY_2: 'spare' });
+  try {
+    spoken = [];
+    const { type, sound } = await speak('Hello there', 'en');
+    assert.equal(type, 'audio/mpeg');
+    assert.equal(String(sound), 'mp3');
+    assert.deepEqual(spoken.map((s) => [s.key, s.voice, s.input]),
+      [['Bearer used-up', 'af_heart', 'Hello there'], ['Bearer spare', 'af_heart', 'Hello there']]);
+    spoken = [];
+    await speak('नमस्ते');
+    assert.equal(spoken.at(-1).voice, 'hf_alpha'); // Hindi letters only; Hinglish uses the English voice
+    process.env.VAAYA_API_KEY_2 = 'used-up';
+    await assert.rejects(speak('Hello', 'hi'), { status: 429 });
+  } finally {
+    for (const name of ['VAAYA_URL', 'VAAYA_API_KEY', 'VAAYA_API_KEY_2']) delete process.env[name];
+  }
+});
+
+test('suggestions follow the Indian clock and stay safe for the user', () => {
+  const user = { city: 'Pune', diet: 'veg', allergens: [] };
+  const at = (time) => suggestNow(user, new Date(`2026-12-25T${time}:00+05:30`));
+  assert.match(at('08:00').en, /breakfast/);
+  assert.match(at('17:30').en, /snack/);
+  assert.match(at('02:00').en, /Late night/);
+  for (let hour = 0; hour < 24; hour++) {
+    for (const name of at(String(hour).padStart(2, '0') + ':00')?.dishes ?? [])
+      assert.ok(dishes.some((d) => d.name.startsWith(name) && d.veg_type === 'veg'), name);
+  }
+  assert.equal(suggestNow({ ...user, diet: 'unknown' }), null);
+  // a set budget is respected, and said out loud when nothing can fit
+  const within = suggestNow({ ...user, budget: 150 }, new Date('2026-12-25T13:00:00+05:30'));
+  assert.ok(within.cards.length && within.cards.every((c) => c.price <= 150));
+  assert.match(suggestNow({ ...user, budget: 1 }).en, /Nothing fits/);
+});
+
+test('group messages are understood', () => {
+  assert.equal(joinCode('connect this cart http://localhost:3000/?join=abcd2345 to my account'), 'ABCD2345');
+  assert.equal(joinCode('join ABCD2345'), 'ABCD2345');
+  assert.equal(joinCode('can I join together'), null);
+  for (const x of ['share my cart', 'generate a link for my friend', 'cart ka link bana do', 'start a group order', 'i want to order with friends'])
+    assert.ok(wantsShare(x), x);
+  for (const x of ["don't share my cart", 'leave the group', 'who is in the group', 'show me biryani', 'add 2 dosa to cart', 'show group cart', 'suggest something to share with friends'])
+    assert.ok(!wantsShare(x), x);
+  for (const x of ['leave the group', 'end group', 'group band karo']) assert.ok(wantsLeave(x), x);
+  const people = [{ id: 1, name: 'Anshu', you: true }, { id: 2, name: 'Riya Sen' }];
+  assert.equal(friendIn('add 1 masala dosa for Riya', people).rest, 'add 1 masala dosa');
+  assert.equal(friendIn('Riya ke liye 1 dosa add karo', people).rest, '1 dosa add karo');
+  assert.equal(friendIn('add 1 dosa', people), null);
+});
+
+test('in the chat, a friend connects only after yes and cannot order', async () => {
+  const owner = await makeUser();
+  const friend = await makeUser();
+  await query("UPDATE users SET name = 'Anshu' WHERE id = $1", [owner.id]);
+  await query("UPDATE users SET name = 'Riya' WHERE id = $1", [friend.id]);
+  assert.ok((await say(owner, 'share my cart', [])).some((e) => e.type === 'groupform'));
+  const { code } = await shareCart(owner, { maxFriends: 2, delivery: 'owner', budgetType: 'later' });
+  assert.ok((await say(owner, 'give me the group link', [])).some((e) => e.type === 'link' && e.code === code));
+
+  assert.match((await say(friend, `connect this cart to my account ?join=${code}`, [])).at(-1).text, /Anshu.*yes\/no/s);
+  assert.equal((await viewCart(friend)).group, undefined); // nothing happens before the yes
+  assert.match((await say(friend, 'yes', [])).at(-1).text, /Connected/);
+  assert.equal((await viewCart(friend)).group.ownerName, 'Anshu');
+  assert.match((await say(friend, `add 1 ${dish.name}`, [])).at(-1).text, /has not set your limit/);
+  assert.match((await say(owner, "set Riya's limit to 900", [])).at(-1).text, /900/);
+  assert.match((await say(friend, `order 1 ${dish.name}`, [])).at(-1).text, /group cart/);
+  assert.match((await say(friend, 'place the order', [])).at(-1).text, /Only \*\*Anshu/);
+  assert.equal(await orders(friend), 0);
+
+  await say(owner, `add 1 ${dish.name} for Riya`, []);
+  assert.equal((await viewCart(friend)).items[0].quantity, 2);
+  assert.match((await say(owner, 'who is in my group', [])).at(-1).text, /Riya\*\*: 2 ×/);
+  await say(owner, 'clear my cart', []);
+  assert.equal((await viewCart(friend)).items.length, 1); // the friend's food stays
+  assert.match((await say(friend, 'leave the group', [])).at(-1).text, /left/);
+  assert.equal((await viewCart(owner)).items.length, 0);
+  assert.equal(asked, 0); // none of this needed the AI
 });

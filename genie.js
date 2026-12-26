@@ -5,6 +5,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { buildServer } from './mcp.js';
 import { viewCart } from './cart.js';
+import { createGroup, invite, joinGroup, leaveGroup, removeMember, setLimit } from './group.js';
 import { findRestaurants, restaurants, dishes, isSafe } from './search.js';
 import { CONFIRM_ABOVE, listOrders } from './order.js';
 import { requireUser } from './auth.js';
@@ -145,6 +146,53 @@ export function repeatCommand(message) {
   if (!again && !/\b(re-?order|repeat|same|wahi|vahi)\b/.test(t)) return null;
   const n = t.match(/\b(\d{1,2}|one|two|three|four|five|ek|teen|char|paanch|double|twice|do(?= plates?\b))\b/)?.[1];
   return { quantity: n ? Number(n) || { double: 2, twice: 2, do: 2 }[n] || NUMBERS[n] : null };
+}
+
+// ---------- group orders, read by code so no AI can bend the rules ----------
+
+// a pasted link, or "join ABCD2345"
+export function joinCode(message) {
+  const text = String(message);
+  const found = text.match(/[?&]join=([A-Za-z2-9]{8})\b/)
+    ?? text.match(/\b[Jj]oin\s+(?:[Cc]ode\s+|[Gg]roup\s+)?([A-HJ-NP-Z2-9]{8})\b/);
+  return found ? found[1].toUpperCase() : null;
+}
+const NOT = /\b(don'?t|do not|not|mat|nahi)\b/i;
+export const wantsGroupStatus = (t) => /\b(who|kaun|status|show|see|view|dikha\w*|check)\b[^.?!]{0,30}\bgroup\b|\bgroup\b[^.?!]{0,20}\b(status|members?|cart dikha\w*)\b|\bwho(\s+has)?\s+joined\b/i.test(t);
+export const wantsLeave = (t) => !NOT.test(t) &&
+  /\b(leave|exit|quit|end|close|stop|delete|chhod\w*|disconnect)\b[^.?!]{0,20}\bgroup\b|\bgroup\b[^.?!]{0,20}\b(leave|end|close|exit|chhod\w*|band)\b/i.test(t);
+// "something to share with friends" is asking for food, not for a link
+const asksFood = (t) => !/\b(cart|link|group)\b/i.test(t) && /\b(something|suggest|recommend|kuch|dish|snacks?|platter)\b/i.test(t);
+export const wantsShare = (t) => !NOT.test(t) && !wantsGroupStatus(t) && !wantsLeave(t) && !asksFood(t) &&
+  /\b(share|invite)\b[^.?!]{0,30}\b(cart|link|order|friends?)\b|\b(cart|order)\b[^.?!]{0,20}\b(share|link)\b|\bgroup (order|cart|link)\b|\b(generate|create|make|send|give|bana\w*)\b[^.?!]{0,20}\blink\b|\blink\b[^.?!]{0,20}\b(bana\w*|generate|do|de do|chahiye)\b|\border (together )?with (my )?friends?\b/i.test(t);
+// a friend asking for the bill or to order
+const WANTS_BILL = /\b(bill|check ?out|pay|total|confirm)\b|\bplace\b[^.?!]{0,20}\border\b|\border (kar|karo|kardo|krdo|now|it)\b/i;
+
+// "for Riya", "Riya ke liye", "Riya's cart": which friend the message is about
+export function friendIn(message, people) {
+  for (const p of people.filter((p) => !p.you)) {
+    for (const name of new Set([p.name, p.name.split(' ')[0]])) {
+      const n = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const found = new RegExp(`(?:\\b(?:for|to|from)\\s+)?(?<![\\w])${n}(?:'s)?(?:\\s+(?:ke liye|ko|ka|ki|ke))?(?:\\s+(?:side|section|cart|food|limit|budget)\\b(?:\\s+(?:me|mein)\\b)?)?(?![\\w])`, 'i').exec(message);
+      if (found) return { friend: p, rest: message.replace(found[0], ' ').replace(/\s+/g, ' ').trim(), words: found[0] };
+    }
+  }
+  return null;
+}
+
+// everyone's food, person by person
+const groupLines = (cart) => cart.group.people.map((p) => {
+  const food = cart.items.filter((i) => i.personId === p.id).map((i) => `${i.quantity} × ${i.name}`).join(', ') || 'nothing yet';
+  return `**${p.name}**${p.owner ? ' (pays)' : ''}: ${food} · Rs ${p.subtotal}`;
+}).join('\n');
+
+function groupPrompt(group) {
+  if (!group) return 'GROUP ORDER: none. To order with friends, the user can say "share my cart".';
+  if (group.role === 'friend')
+    return `GROUP ORDER: this user is a FRIEND in ${group.ownerName}'s group. They add and change only their own food${group.left === null ? '' : ` (Rs ${Math.max(0, group.left)} left of their limit)`}. They cannot place or cancel the order, only ${group.ownerName} can. view_cart shows the whole bill.`;
+  const friends = group.people.filter((p) => !p.owner).map((p) =>
+    `${p.name} (memberId ${p.id}, diet ${p.diet}, allergies ${p.allergens.join(', ') || 'none'}${p.limit === null ? '' : `, limit Rs ${p.limit}, used Rs ${p.subtotal}`})`).join('; ') || 'nobody has joined yet';
+  return `GROUP ORDER: this user is the OWNER and pays. Friends: ${friends}. To add or change a friend's food, pass that memberId. Otherwise leave memberId out.`;
 }
 
 // ---------- dish names typed by people ----------
@@ -329,6 +377,22 @@ const wait = (ms, signal) => new Promise((ok, no) => {
   signal.addEventListener('abort', () => { clearTimeout(timer); no(new Error('stopped')); }, { once: true });
 });
 
+// ---------- Vaaya keys: the second one is a spare, used only when the first is refused ----------
+
+const vaayaKeys = () => [process.env.VAAYA_API_KEY, process.env.VAAYA_API_KEY_2].filter(Boolean);
+const vaayaBase = () => process.env.VAAYA_URL || 'https://vaaya.ai/api/llm/v1';
+const REFUSED = [401, 402, 403, 429]; // wrong key, or the day's allowance is used up
+
+async function vaaya(path, request) {
+  let res;
+  for (const key of vaayaKeys()) {
+    res = await fetch(`${vaayaBase()}${path}`, request({ Authorization: `Bearer ${key}` }));
+    if (!REFUSED.includes(res.status)) break;
+    console.error(`Vaaya ${path}: a key was refused (${res.status})`);
+  }
+  return res;
+}
+
 // The AIs in the order they are tried. Vaaya (free DeepSeek) first, Cohere as the backup
 function lineup() {
   const cohere = (model, more) => ({ kind: 'cohere', url: process.env.LLM_URL || 'https://api.cohere.com/v2/chat',
@@ -337,15 +401,15 @@ function lineup() {
   const backup = cohere(process.env.LLM_BACKUP_MODEL || 'command-a-03-2025');
   // with thinking on, the reasoning model often returned nothing, so it is first asked with it off
   const backups = [cohere(main, { thinking: { type: 'disabled' } }), cohere(main), backup];
-  if (!process.env.VAAYA_API_KEY) return [...backups, backup, backup];
-  const vaaya = { kind: 'openai', url: `${process.env.VAAYA_URL || 'https://vaaya.ai/api/llm/v1'}/chat/completions`,
-    key: process.env.VAAYA_API_KEY,
-    options: { model: process.env.VAAYA_MODEL || 'deepseek/deepseek-v4.1-flash:free', temperature: 0.3 } };
-  return process.env.LLM_API_KEY ? [vaaya, vaaya, ...backups] : Array(TRIES).fill(vaaya);
+  const [first, spare] = vaayaKeys().map((key) => ({ kind: 'openai', url: `${vaayaBase()}/chat/completions`, key,
+    options: { model: process.env.VAAYA_MODEL || 'deepseek/deepseek-v4.1-flash:free', temperature: 0.3 } }));
+  if (!first) return [...backups, backup, backup];
+  if (process.env.LLM_API_KEY) return [first, spare ?? first, ...backups];
+  return spare ? [first, first, spare, spare, spare] : Array(TRIES).fill(first);
 }
 
-export const aiNotice = () => (process.env.VAAYA_API_KEY
-  ? 'Genie AI: Vaaya DeepSeek first, Cohere as backup'
+export const aiNotice = () => (vaayaKeys().length
+  ? `Genie AI: Vaaya DeepSeek first${vaayaKeys().length > 1 ? ' (with a spare key)' : ''}, Cohere as backup`
   : 'Genie AI: VAAYA_API_KEY is not in .env, so only Cohere is used');
 
 // The chat is kept in Cohere's shape; these turn it into what each service accepts
@@ -461,8 +525,9 @@ export async function ask(messages, tools, emit, signal, hasBackup = false) {
       const nothing = e.message.includes('NO_TOOL_CALL_OR_RESPONSE_GENERATED');
       const badHistory = e.status === 400 && /messages|tool_call/.test(e.message); // the older talk is rejected
       // wrong key, unknown model or the day's limit is used up: go straight to the backup
-      const next = list.findIndex((other) => other.kind !== ai.kind);
-      const shut = ai.kind === 'openai' && [401, 402, 403, 404, 429].includes(e.status) && next > i;
+      // the spare key if there is one, then Cohere
+      const next = list.findIndex((other, n) => n > i && (other.kind !== ai.kind || other.key !== ai.key));
+      const shut = ai.kind === 'openai' && [...REFUSED, 404].includes(e.status) && next > i;
       if (shut) i = next - 1;
       if (attempt === TRIES || i + 1 >= list.length || (nothing && hasBackup)) throw e;
       // nothing came, or the older talk was rejected: try again without it
@@ -516,7 +581,6 @@ export const romanize = (text) => String(text).replace(/[०-९]/g, (d) => '०
 
 // The sound is passed on to Vaaya's Whisper and is not stored here
 export async function transcribe(audio, type, lang) {
-  const url = `${process.env.VAAYA_URL || 'https://vaaya.ai/api/llm/v1'}/audio/transcriptions`;
   const kind = ['mp4', 'ogg', 'wav', 'mpeg'].find((k) => type.includes(k)) ?? 'webm';
   // no hint sentence is sent: the speech model copies it into the words it hears
   const listen = async (language) => {
@@ -525,8 +589,8 @@ export async function transcribe(audio, type, lang) {
       form.append('model', process.env.VAAYA_STT_MODEL || 'vaaya/free');
       form.append('file', new Blob([audio], { type }), `speech.${kind}`);
       if (withLanguage) form.append('language', language);
-      return fetch(url, { method: 'POST', body: form, signal: AbortSignal.timeout(30000),
-        headers: { Authorization: `Bearer ${process.env.VAAYA_API_KEY}` } });
+      return vaaya('/audio/transcriptions', (headers) =>
+        ({ method: 'POST', body: form, headers, signal: AbortSignal.timeout(30000) }));
     };
     let res = await send(Boolean(language));
     if (language && (res.status === 400 || res.status === 422)) res = await send(false);
@@ -541,6 +605,69 @@ export async function transcribe(audio, type, lang) {
   // "Can you order masala dosa?" is an order, not a question
   text = romanize(text).trim().replace(/^((can|could|will|would) (you|u)\b.*?)\?+$/i, '$1');
   return text.replace(/[,;!]+/g, ' ').replace(/\.+\s*$/, '').replace(/\s+/g, ' ').trim().slice(0, 500);
+}
+
+// ---------- text to speech ----------
+
+export async function speak(text) {
+  // Vaaya's Hindi voices can only read Hindi letters. Hinglish is in English letters, so it needs an English voice
+  const voice = /[\u0900-\u097F]/.test(text) ? process.env.VAAYA_VOICE_HI || 'hf_alpha' : process.env.VAAYA_VOICE || 'af_heart';
+  const body = JSON.stringify({ model: process.env.VAAYA_TTS_MODEL || 'vaaya/free', voice, input: text });
+  const res = await vaaya('/audio/speech', (headers) => ({ method: 'POST', body, signal: AbortSignal.timeout(20000),
+    headers: { ...headers, 'Content-Type': 'application/json' } }));
+  if (!res.ok) throw Object.assign(new Error(`Voice ${res.status}: ${(await res.text()).slice(0, 200)}`), { status: res.status });
+  return { type: res.headers.get('content-type') || 'audio/mpeg', sound: Buffer.from(await res.arrayBuffer()) };
+}
+
+// ---------- what suits this time of day ----------
+
+// [from this hour, sign, English line, Hinglish line, dishes to look for]
+const MEALS = [
+  [0, '🌙', 'Late night hunger? Here is what I would order', 'Late night bhookh? Yeh order karne layak hai', ['Chicken Kathi Roll', 'Veg Hakka Noodles', 'Gulab Jamun', 'Millet Khichdi']],
+  [5, '🌅', 'Good morning! For breakfast, try', 'Good morning! Nashte mein try karo', ['Masala Dosa', 'Idli Sambar', 'Aloo Paratha', 'Rava Upma']],
+  [11, '🍛', 'Lunch time! Here is what I would order', 'Lunch time! Yeh try karo', ['Veg Thali', 'Hyderabadi Chicken Biryani', 'Paneer Biryani', 'Chole Bhature', 'Lemon Rice']],
+  [16, '☕', 'Evening snack time! Try', 'Shaam ke snack ka time! Try karo', ['Vada Pav', 'Pani Puri', 'Pav Bhaji', 'Bhel Puri', 'Dabeli']],
+  [19, '🍽️', 'Dinner time! Here is what I would order', 'Dinner time! Yeh try karo', ['Paneer Butter Masala', 'Butter Chicken', 'Dal Makhani', 'Kadai Paneer', 'Veg Dum Biryani']],
+  [23, '🌙', 'Late night hunger? Here is what I would order', 'Late night bhookh? Yeh order karne layak hai', ['Chicken Kathi Roll', 'Veg Hakka Noodles', 'Gulab Jamun', 'Millet Khichdi']],
+];
+const baseName = (d) => d.name.replace(/\s*\(.*\)/, '');
+const topOf = (list) => [...list].sort((a, b) => b.rating - a.rating || a.price - b.price)[0];
+
+// Dishes for this hour: open in the user's city, safe for them, and inside their budget
+export function suggestNow(user, date = new Date()) {
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', hourCycle: 'h23' }).format(date));
+  const [, sign, en, hi, names] = MEALS.findLast(([from]) => hour >= from);
+  const open = new Map(restaurants.filter((r) => r.city === user.city && r.is_open).map((r) => [r.id, r]));
+  const safe = dishes.filter((d) => open.has(d.restaurant_id) && isSafe(d, user));
+  const budget = user.budget > 0 ? user.budget : 0; // 0 = no budget set
+  const meal = names.map((name) => safe.filter((d) => baseName(d) === name)).filter((list) => list.length);
+  const fits = (d) => !budget || d.price <= budget;
+
+  let found = meal.map((list) => topOf(list.filter(fits))).filter(Boolean);
+  let line = budget ? [`${en} (within ₹${budget})`, `${hi} (₹${budget} ke andar)`] : [en, hi];
+  if (!found.length) { // none of this meal fits the budget: the best of anything that does
+    const rest = new Map();
+    for (const d of safe.filter(fits).sort((a, b) => b.rating - a.rating)) if (!rest.has(baseName(d))) rest.set(baseName(d), d);
+    found = [...rest.values()];
+    line = [`No usual pick for this hour fits ₹${budget}, but these do`, `Is time ke usual items ₹${budget} mein nahi mile, par yeh mil jayenge`];
+  }
+  if (!found.length && budget) { // nothing at all fits: say so honestly
+    found = meal.map((list) => [...list].sort((a, b) => a.price - b.price)[0]).sort((a, b) => a.price - b.price);
+    line = [`Nothing fits your ₹${budget} budget right now. The cheapest I found`, `₹${budget} mein abhi kuch nahi mila. Sabse sasta yeh hai`];
+  }
+  const cards = found.slice(0, 3).map((d) => ({ dishId: d.id, dish: d.name, name: baseName(d), price: d.price, rating: d.rating,
+    restaurantId: d.restaurant_id, restaurant: open.get(d.restaurant_id).name }));
+  return cards.length ? { en: `${sign} ${line[0]} 👇`, hi: `${sign} ${line[1]} 👇`, dishes: cards.map((c) => c.name), cards } : null;
+}
+
+// In a group a friend's budget is what is left of their limit
+export function suggestFor(user, cart, date) {
+  const group = cart.group;
+  if (group?.role === 'friend' && group.left !== null) {
+    if (group.left <= 0) return { en: 'Your group limit is used up.', hi: 'Aapki group limit khatam ho gayi.', dishes: [], cards: [] };
+    return suggestNow({ ...user, budget: group.left }, date);
+  }
+  return suggestNow({ ...user, budget: cart.budget }, date);
 }
 
 // Why a search came back empty, in words for the user. Decided by code
@@ -593,11 +720,14 @@ export function ownSearch(message) {
 
 const prompt = (user, hi, cart, orders) => {
   const recent = orders.slice(0, 3).map((o) => `${o.orderId}: ${o.status}, ${orderLine(o)}`).join(' | ') || 'none';
-  const inCart = cart.items.map((i) => `${i.quantity} x ${i.name} from ${i.restaurant} (dishId ${i.dishId})`).join('; ') || 'empty';
+  const whose = (i) => (cart.group ? `, ${i.mine ? 'this user\'s' : `${i.person}'s`}, memberId ${i.personId}` : '');
+  const inCart = cart.items.map((i) => `${i.quantity} x ${i.name} from ${i.restaurant} (dishId ${i.dishId}${whose(i)})`).join('; ') || 'empty';
   const now = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'long', hour: 'numeric', minute: '2-digit' }).format(new Date());
   return `You are Genie, the food ordering assistant of the Twiggy app. You only help with food and Twiggy orders.
 User: city ${user.city}; diet ${user.diet}; allergies ${user.allergens.join(', ') || 'none'}; budget ${user.budget ? 'Rs ' + user.budget : 'not set'}. Time in India: ${now}.
+Good at this time of day: ${suggestNow(user)?.dishes.join(', ') ?? 'anything'}. Mention these only if the user asks what to eat.
 Cart right now: ${inCart}.
+${groupPrompt(cart.group)}
 Recent orders, newest first (use these ids for track_order and cancel_order): ${recent}.
 
 HOW TO ORDER
@@ -662,8 +792,8 @@ const repair = (messages) => {
 const slim = (data) => {
   if (data?.dishes) return { ...data, dishes: data.dishes.map(({ id, name, price, spice_level, veg_type, rating }) =>
     ({ id, name, price, spice_level, veg_type, rating })) };
-  const { address, addressId, ...rest } = data ?? {};
-  return data && rest;
+  const { address, addressId, people, ...rest } = data ?? {};
+  return data && { ...rest, ...(people && { people: people.map(({ address: _, ...p }) => p) }) };
 };
 
 // ---------- chats kept in the database ----------
@@ -681,12 +811,18 @@ const store = (id, data) =>
 const refuse = (status, message, code) => Object.assign(new Error(message), { plain: true, status, code });
 const notBusy = (userId) => { if (busy.has(userId)) throw refuse(409, 'Genie is still answering. Please wait'); };
 
+// the cart, and suggestions that respect it
+const withCart = async (user) => {
+  const cart = await viewCart(user);
+  return { cart, suggest: suggestFor(user, cart) };
+};
+
 export async function openChat(user) {
   const row = await active(user.id);
   const data = row?.data ?? blank();
   return { view: data.view, saved: Boolean(row?.saved), busy: busy.has(user.id),
     canConfirm: Boolean(data.pending) && data.pending.turn === data.turn,
-    canRetry: Boolean(data.failed) && !busy.has(user.id), board: data.board ?? null, lang: data.lang ?? null, cart: await viewCart(user) };
+    canRetry: Boolean(data.failed) && !busy.has(user.id), board: data.board ?? null, lang: data.lang ?? null, ...(await withCart(user)) };
 }
 
 export const listChats = async (user) => (await query(
@@ -735,7 +871,7 @@ function record(view, e) {
     if (last?.type === 'bot' && last.open) last.text += e.text;
     else view.push({ type: 'bot', text: e.text, open: true });
   } else if (e.type === 'reset') { if (last?.type === 'bot' && last.open) view.pop(); }
-  else if (['tool', 'bill', 'order', 'budget', 'error'].includes(e.type)) {
+  else if (['tool', 'bill', 'order', 'budget', 'error', 'groupform', 'link'].includes(e.type)) {
     if (last?.open) delete last.open;
     view.push(e.type === 'tool' ? { type: 'tool', name: e.name, ok: e.ok, note: e.note } : e);
   }
@@ -784,10 +920,17 @@ export async function chat(baseUser, message, send, signal, retry = false, lang 
 
 async function answer(baseUser, message, state, emit, signal, retry) {
   const turn = retry ? state.turn : ++state.turn;
-  const user = tighten(baseUser, message, state.extra);
+  let user = tighten(baseUser, message, state.extra);
   const saidYes = isYes(message);
+  const group = (await viewCart(baseUser)).group ?? null;
+  const named = group ? friendIn(message, group.people) : null;
+  // "Riya's limit 300" sets a limit; it is not a price to search by
+  const limitFor = group?.role === 'owner' && named && /\b(limit|budget)\b/i.test(message)
+    ? message.replace(named.words, ' ').match(/\b\d{1,6}\b/)?.[0] ?? null : null;
+  // a friend shops with what is left of their limit
+  if (group?.role === 'friend' && group.left > 0) user = { ...user, budget: group.left };
   // an amount said in the chat beats the saved budget, and is remembered for this chat
-  const said = saidAmount(message);
+  const said = limitFor ? null : saidAmount(message);
   if (said) Object.assign(state, { said, cheap: false, });
   state.target = said && NEAR.test(message) ? said : 0; // "near 300" is for this message only
   // the language is set once, by choice or by the first clear message, and kept until the user asks to change
@@ -800,7 +943,7 @@ async function answer(baseUser, message, state, emit, signal, retry) {
       `Your total is **Rs ${total}**${over ? `, which is Rs ${over} over your budget` : ''}. Shall I place the order? (yes/no)`,
       `Total **Rs ${total}** hai${over ? `, aapke budget se Rs ${over} zyada` : ''}. Order place kar doon? (yes/no)`);
   const offerBudget = () => {
-    if (!state.said || !user.budget || state.said <= user.budget || state.warned === state.said) return;
+    if (group?.role === 'friend' || !state.said || !user.budget || state.said <= user.budget || state.warned === state.said) return;
     state.warned = state.said;
     emit({ type: 'budget', amount: state.said, budget: user.budget });
   };
@@ -824,13 +967,20 @@ async function answer(baseUser, message, state, emit, signal, retry) {
     repair(state.messages); // also heals chats saved before this fix
 
     if (wantsEmptyCart(message)) {
-      for (const item of (await viewCart(baseUser)).items) {
-        const args = { dishId: item.dishId, quantity: 0 };
-        await mcp.callTool({ name: 'update_cart_item', arguments: args });
-        emit({ type: 'tool', name: 'update_cart_item', args, ok: true, note: `removed ${item.name}` });
+      const whom = /\b(my|mera|meri)\b/i.test(message) ? null : named?.friend ?? null;
+      const items = (await viewCart(baseUser)).items.filter((i) => (whom ? i.personId === whom.id : i.mine !== false));
+      let refused = null;
+      for (const item of items) {
+        const args = { dishId: item.dishId, quantity: 0, ...(whom && { memberId: whom.id }) };
+        const result = await mcp.callTool({ name: 'update_cart_item', arguments: args });
+        refused = result.isError ? result.content[0].text.replace(/^.*?[A-Z_]{4,}: /, '') : null;
+        emit({ type: 'tool', name: 'update_cart_item', args, ok: !refused, note: refused ?? `removed ${item.name}` });
+        if (refused) break;
       }
       state.pending = null;
-      const text = words('Your cart is empty now 🧹 What shall we find next?', 'Aapka cart khali kar diya 🧹 Ab kya dhoondein?');
+      const text = refused ?? (whom
+        ? words(`I removed ${whom.name}'s food 🧹`, `${whom.name} ka khana hata diya 🧹`)
+        : words('Your cart is empty now 🧹 What shall we find next?', 'Aapka cart khali kar diya 🧹 Ab kya dhoondein?'));
       state.messages.push({ role: 'assistant', content: text });
       emit({ type: 'cart', cart: await viewCart(baseUser) });
       emit({ type: 'text', text });
@@ -864,6 +1014,73 @@ async function answer(baseUser, message, state, emit, signal, retry) {
       emit({ type: 'order', order, hi });
       emit({ type: 'cart', cart: await viewCart(baseUser) });
     };
+
+    // ---------- group orders ----------
+    const joining = state.join?.turn === turn - 1 ? state.join : null;
+    state.join = null;
+    const sorry = async (work) => { // a refused group step is said in plain words
+      try { return await work(); } catch (e) { if (!e.code) throw e; return say(e.message); }
+    };
+    const code = joinCode(message);
+    if (code) {
+      state.pending = null; // the next "yes" connects the carts, it never places an order
+      return await sorry(async () => {
+        const info = await invite(baseUser, code);
+        state.join = { code, turn };
+        const home = info.delivery === 'each' ? words(' Your food will come to your address.', ' Aapka khana aapke address pe aayega.')
+          : words(` All food goes to ${info.ownerName}'s address.`, ` Saara khana ${info.ownerName} ke address pe jayega.`);
+        return say(words(`Connect your cart with **${info.ownerName}**'s group? ${info.ownerName} pays and places the order, and will see your name, food, diet, allergies${info.delivery === 'each' ? ' and address' : ''}.${home} (yes/no)`,
+          `**${info.ownerName}** ke group cart se connect karein? ${info.ownerName} pay karke order karenge, aur aapka naam, khana, diet, allergy${info.delivery === 'each' ? ' aur address' : ''} dekh sakenge.${home} (yes/no)`));
+      });
+    }
+    if (joining && (saidYes || /^\s*(yes|haan|han|ok|sure)\b.*\b(connect|join)/i.test(message))) {
+      return await sorry(async () => {
+        const cart = await joinGroup(baseUser, joining.code);
+        return say(words(`Connected ✅ You are in **${cart.group.ownerName}**'s group. What you add now goes into that cart. Your old cart is kept for later.`,
+          `Connect ho gaya ✅ Aap **${cart.group.ownerName}** ke group mein ho. Ab jo add karoge woh us cart mein jayega. Aapka purana cart safe hai.`));
+      });
+    }
+    if (joining && isNo(message)) return say(words('Okay, not connected 👍', 'Theek hai, connect nahi kiya 👍'));
+
+    if (wantsLeave(message)) {
+      if (!group) return say(words('You are not in a group order.', 'Aap kisi group order mein nahi ho.'));
+      state.pending = null;
+      return await sorry(async () => {
+        await leaveGroup(baseUser);
+        return say(group.role === 'owner'
+          ? words('Group ended. Your own food is still in your cart 👍', 'Group band kar diya. Aapka khana cart mein hai 👍')
+          : words(`You left ${group.ownerName}'s group. Your own cart is back 👍`, `Aap ${group.ownerName} ke group se nikal gaye. Aapka apna cart wapas hai 👍`));
+      });
+    }
+    if (limitFor) return await sorry(async () => {
+      await setLimit(baseUser, named.friend.id, limitFor);
+      return say(words(`Done ✅ ${named.friend.name}'s limit is now **Rs ${limitFor}**.`, `Ho gaya ✅ ${named.friend.name} ki limit ab **Rs ${limitFor}** hai.`));
+    });
+    if (group?.role === 'owner' && named && /\b(remove|kick|hata\w*|nikal\w*)\b/i.test(message) && /\bgroup\b/i.test(message))
+      return await sorry(async () => {
+        await removeMember(baseUser, named.friend.id);
+        return say(words(`${named.friend.name} is out of the group, and their food is removed.`, `${named.friend.name} group se hat gaye, unka khana bhi.`));
+      });
+    if (wantsGroupStatus(message)) {
+      if (!group) return say(words('You are not in a group order. Say "share my cart" to start one.', 'Aap group order mein nahi ho. "Share my cart" bolo.'));
+      const cart = await viewCart(baseUser);
+      return say(`${groupLines(cart)}\n${words('Bill so far', 'Ab tak ka bill')}: **Rs ${cart.group.bill.total}**`);
+    }
+    if (wantsShare(message)) {
+      if (group?.role === 'friend') return say(words(`Only ${group.ownerName}, who shared the cart, can give out the link.`,
+        `Link sirf ${group.ownerName} de sakte hain.`));
+      if (group) {
+        await say(words('Here is your group link 👇 Send it to your friends.', 'Yeh raha aapka group link 👇 Dosto ko bhejo.'));
+        return emit({ type: 'link', code: group.code });
+      }
+      await say(words('Sure! Fill this in and press **Create link** 👇', 'Zaroor! Yeh bharo aur **Create link** dabao 👇'));
+      return emit({ type: 'groupform' });
+    }
+    const namesDish = wordsOf(fixSpelling(addCommand(message)?.name ?? '', 4)).some((w) => menuWords.has(w));
+    if (group?.role === 'friend' && !orderCommand(message) && !namesDish && WANTS_BILL.test(message)) {
+      const cart = await viewCart(baseUser);
+      return say(`${words(`Only **${group.ownerName}** can place this order. Here is the whole bill so far:`, `Order sirf **${group.ownerName}** place kar sakte hain. Ab tak ka poora bill:`)}\n${groupLines(cart)}\n${words('Delivery', 'Delivery')} Rs ${cart.group.bill.deliveryFee} · GST Rs ${cart.group.bill.gst} · **Total Rs ${cart.group.bill.total}**`);
+    }
 
     // is this message the answer to "shall I place the order?"
     const lastSaid = state.messages.findLast((m) => m.role === 'assistant' && m.content)?.content ?? '';
@@ -913,12 +1130,16 @@ async function answer(baseUser, message, state, emit, signal, retry) {
       if (about === 'track' && !choosing) {
         if (!all.length) return say(words('You have no orders yet.', 'Abhi tak koi order nahi hai.'));
         const lines = [];
-        for (const o of (open.length ? open : all).slice(0, 3)) {
+        const moving = all.filter((o) => !['CANCELLED', 'DELIVERED'].includes(o.status));
+        for (const o of (moving.length ? moving : all).slice(0, 3)) {
           const now = await useTool('track_order', o.orderId);
           lines.push(`${orderLine(o)}: **${STAGE[now?.status ?? o.status]}**`);
         }
         return say(`${words('Here is your order 👇', 'Aapka order 👇')}\n${lines.join('\n')}`);
       }
+      const theirs = all.find((o) => o.shared && !['CANCELLED', 'DELIVERED'].includes(o.status));
+      if (!open.length && theirs) return say(words(`Only ${theirs.ownerName}, who placed that group order, can cancel it.`,
+        `Woh group order sirf ${theirs.ownerName} cancel kar sakte hain.`));
       if (!open.length) return say(words('You have no open order to cancel. Delivered and cancelled orders stay closed.',
         'Cancel karne ke liye koi open order nahi hai.'));
       const picked = chooseOrders(open, message, state.lastOrder);
@@ -936,7 +1157,9 @@ async function answer(baseUser, message, state, emit, signal, retry) {
 
     // same as the last order: the code adds it again and shows the bill, no AI needed
     const repeat = repeatCommand(message);
-    const previous = repeat && (await listOrders(baseUser))[0];
+    const previous = repeat && (await listOrders(baseUser))
+      .map((o) => ({ ...o, items: o.items.filter((i) => !i.personId || i.personId === baseUser.id) }))
+      .find((o) => o.items.length);
     const other = previous && wordsOf(fixSpelling(message)).some((w) => w.length > 3 && menuWords.has(w)
       && !previous.items.some((i) => wordsOf(i.name).includes(w)));
     if (previous && !other) {
@@ -959,15 +1182,22 @@ async function answer(baseUser, message, state, emit, signal, retry) {
     // the answer to "which one?" is just a dish name
     const reply = fixSpelling(message, 4);
     const chosen = state.ask?.choices.filter((name) => reply === fixSpelling(name, 4)).at(0);
+    let forFriend = group?.role === 'owner' ? named?.friend ?? null : null;
     const command = chosen ? { quantity: state.ask.quantity, name: chosen, order: state.ask.order }
-      : saidYes && state.pending ? null : addCommand(message);
-    const wanted = command && findDish(user, command, state);
-    state.ask = wanted?.choices ? { choices: wanted.choices, quantity: command.quantity, order: command.order } : null;
-    if (wanted?.problem) return say(words(...wanted.problem));
+      : saidYes && state.pending ? null : addCommand(forFriend ? named.rest : message);
+    if (command && chosen && state.ask.memberId) forFriend = group?.people.find((p) => p.id === state.ask.memberId) ?? null;
+    if (command && group?.role === 'friend') command.order = false; // only the owner can order
+    // food for a friend is matched against the friend's diet and allergies
+    const eater = forFriend ? { ...baseUser, diet: forFriend.diet, allergens: forFriend.allergens } : user;
+    const wanted = command && findDish(eater, command, state);
+    state.ask = wanted?.choices ? { choices: wanted.choices, quantity: command.quantity, order: command.order, memberId: forFriend?.id } : null;
+    if (wanted?.problem) return say(words(...wanted.problem.map((text) => (forFriend
+      ? text.replace('your diet or allergy settings', `${forFriend.name}'s diet or allergy settings`).replace('aapki diet', `${forFriend.name} ki diet`) : text))));
     if (wanted && command.quantity > 20)
       return say(words('I can add up to 20 of one dish. How many should I add?', 'Ek dish ke 20 tak hi add ho sakte hain. Kitne add karoon?'));
     if (wanted) {
-      const args = { restaurantId: wanted.restaurantId, dishId: wanted.dishId, quantity: command.quantity };
+      const args = { restaurantId: wanted.restaurantId, dishId: wanted.dishId, quantity: command.quantity,
+        ...(forFriend && { memberId: forFriend.id }) };
       const result = await mcp.callTool({ name: 'add_to_cart', arguments: args });
       const problem = result.isError ? result.content[0].text : null;
       emit({ type: 'tool', name: 'add_to_cart', args, ok: !problem, note: problem ?? summary('add_to_cart', result.structuredContent) });
@@ -976,7 +1206,9 @@ async function answer(baseUser, message, state, emit, signal, retry) {
         const why = problem.replace(/^.*?[A-Z_]{4,}: /, '');
         return say(words(`I could not add it: ${why}`, `Add nahi ho paya: ${why}`));
       }
-      const item = `**${command.quantity} × ${wanted.dish}** from ${wanted.restaurant}`;
+      const where = forFriend ? words(` for ${forFriend.name}`, ` ${forFriend.name} ke liye`)
+        : group?.role === 'friend' ? words(` to ${group.ownerName}'s group cart`, ` ${group.ownerName} ke group cart mein`) : '';
+      const item = `**${command.quantity} × ${wanted.dish}** from ${wanted.restaurant}${where}`;
       // an order is never placed at once: the bill is shown and a yes is needed
       if (command.order) return await showBill(words(`Added ${item}. `, `${item} add kar diya. `));
       return say(words(`Added ${item} (Rs ${wanted.price} each) ✅ Anything else, or shall I show the bill?`,
@@ -1020,6 +1252,7 @@ async function answer(baseUser, message, state, emit, signal, retry) {
         let result;
         call.function.arguments = JSON.stringify(args ?? {});
 
+        if (args && args.memberId === null) delete args.memberId;
         if (!args) {
           result = { isError: true, content: [{ text: 'BAD_ARGUMENTS: send valid JSON' }] };
         } else if (name === 'add_to_cart' && onlyLooking(message)) {
@@ -1128,11 +1361,30 @@ export const genie = express.Router();
 genie.use(requireUser);
 
 genie.get('/chat', async (req, res) => res.json(await openChat(req.user)));
+genie.get('/suggest', async (req, res) => res.json((await withCart(req.user)).suggest));
 genie.get('/chats', async (req, res) => res.json(await listChats(req.user)));
 genie.post('/save', async (req, res) => { await saveChat(req.user); res.json({ ok: true }); });
 genie.post('/new', async (req, res) => { await startNewChat(req.user, req.body); res.json({ ok: true }); });
 genie.post('/chats/:id/open', async (req, res) => { await reopenChat(req.user, req.params.id, req.body); res.json({ ok: true }); });
 genie.delete('/chats/:id', async (req, res) => { await deleteChat(req.user, req.params.id); res.json({ ok: true }); });
+
+// the group form in the chat: make the link and keep it in the conversation
+export async function shareCart(user, form) {
+  notBusy(user.id);
+  const cart = await createGroup(user, form);
+  const row = await active(user.id)
+    ?? (await query('INSERT INTO chats (user_id, title, data) VALUES ($1, $2, $3) RETURNING id, data',
+      [user.id, 'Group order', JSON.stringify(blank())])).rows[0];
+  const data = row.data;
+  const text = data.lang === 'hi' ? 'Link ready hai 🎉 Dosto ko bhejo.' : 'Your group link is ready 🎉 Send it to your friends.';
+  data.view = data.view.filter((e) => e.type !== 'groupform');
+  data.view.push({ type: 'bot', text }, { type: 'link', code: cart.group.code });
+  data.messages.push({ role: 'user', content: 'Create my group link' }, { role: 'assistant', content: text });
+  data.pending = null;
+  await store(row.id, data);
+  return { text, code: cart.group.code, cart };
+}
+genie.post('/group', async (req, res) => res.json(await shareCart(req.user, req.body ?? {})));
 
 genie.post('/language', async (req, res) => {
   const row = await active(req.user.id);
@@ -1141,7 +1393,7 @@ genie.post('/language', async (req, res) => {
   res.json({ ok: true });
 });
 genie.post('/voice', express.raw({ type: 'audio/*', limit: '3mb' }), async (req, res) => {
-  if (!process.env.VAAYA_API_KEY) return res.status(503).json({ error: 'Voice is not set up on this server yet' });
+  if (!vaayaKeys().length) return res.status(503).json({ error: 'Voice is not set up on this server yet' });
   if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: 'No sound was received' });
   try {
     const text = await transcribe(req.body, req.get('content-type'), req.query.lang);
@@ -1153,11 +1405,26 @@ genie.post('/voice', express.raw({ type: 'audio/*', limit: '3mb' }), async (req,
     res.status(502).json({ error: 'Voice is not working right now. Please type instead' });
   }
 });
+// read a reply aloud
+genie.post('/speak', async (req, res) => {
+  const text = String(req.body?.text ?? '').trim().slice(0, 600);
+  if (!vaayaKeys().length) return res.status(503).json({ error: 'Voice is not set up on this server yet' });
+  if (!text) return res.status(400).json({ error: 'Nothing to read' });
+  try {
+    const { type, sound } = await speak(text);
+    console.log(`Genie voice: read ${text.length} letters aloud`);
+    res.set('Content-Type', type).send(sound);
+  } catch (e) {
+    console.error(`Genie voice: ${e.message}`);
+    res.status(REFUSED.includes(e.status) ? 429 : 502).json({ error: 'The voice is not available right now' });
+  }
+});
+
 genie.post('/chat', async (req, res) => {
   const retry = req.body?.retry === true;
   const message = String(req.body?.message ?? '').trim().slice(0, 500);
   if (!message && !retry) return res.status(400).json({ error: 'Type a message' });
-  if (!process.env.LLM_API_KEY && !process.env.VAAYA_API_KEY) return res.status(503).json({ error: 'Genie is not set up on this server yet' });
+  if (!process.env.LLM_API_KEY && !vaayaKeys().length) return res.status(503).json({ error: 'Genie is not set up on this server yet' });
 
   res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no' });
   res.flushHeaders();
@@ -1173,6 +1440,7 @@ genie.post('/chat', async (req, res) => {
 });
 
 genie.use((err, req, res, next) => {
-  if (!err.plain) return next(err);
+  if (!err.plain && !err.code) return next(err);
+  if (typeof err.status !== 'number') return next(err);
   res.status(err.status).json({ error: err.message, code: err.code });
 });

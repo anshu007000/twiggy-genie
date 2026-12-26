@@ -100,4 +100,30 @@ export const setup = () => query(`
     city TEXT NOT NULL,
     text TEXT NOT NULL
   );
+  -- Group orders. One group per owner; the owner's own food stays in cart_items
+  CREATE TABLE IF NOT EXISTS food_groups (
+    id SERIAL PRIMARY KEY,
+    owner_id INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+    code TEXT NOT NULL UNIQUE,
+    max_friends INTEGER NOT NULL CHECK (max_friends BETWEEN 1 AND 10),
+    delivery TEXT NOT NULL,
+    budget_type TEXT NOT NULL,
+    budget INTEGER,
+    owner_budget INTEGER,
+    expires_at TIMESTAMPTZ NOT NULL
+  );
+  -- A person can be a friend in one group at a time
+  CREATE TABLE IF NOT EXISTS group_members (
+    group_id INTEGER NOT NULL REFERENCES food_groups(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+    budget INTEGER,
+    joined_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (group_id, user_id)
+  );
+  CREATE TABLE IF NOT EXISTS group_items (
+    user_id INTEGER NOT NULL REFERENCES group_members(user_id) ON DELETE CASCADE,
+    dish_id TEXT NOT NULL,
+    quantity INTEGER NOT NULL CHECK (quantity BETWEEN 1 AND 20),
+    PRIMARY KEY (user_id, dish_id)
+  );
 `);

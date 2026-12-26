@@ -7,6 +7,7 @@ import { previewOrder, placeOrder, listOrders, trackOrder, cancelOrder, deliverO
 import { auth, requireUser, createDemoUser } from './auth.js';
 import { mcpHandler } from './mcp.js';
 import { genie, aiNotice } from './genie.js';
+import { createGroup, updateGroup, setLimit, removeMember, leaveGroup, invite, joinGroup } from './group.js';
 
 const app = express();
 app.use(express.json());
@@ -37,10 +38,20 @@ app.get('/api/restaurants/:id/menu', requireUser, (req, res) => {
 app.get('/api/cart', requireUser, async (req, res) => res.json(await viewCart(req.user)));
 app.post('/api/cart/items', requireUser, async (req, res) => res.json(await addItem(req.user, req.body)));
 app.patch('/api/cart/items/:dishId', requireUser, async (req, res) =>
-  res.json(await setQuantity(req.user, req.params.dishId, req.body?.quantity)));
+  res.json(await setQuantity(req.user, req.params.dishId, req.body?.quantity, req.body?.memberId)));
 app.delete('/api/cart/items/:dishId', requireUser, async (req, res) =>
-  res.json(await removeItem(req.user, req.params.dishId)));
+  res.json(await removeItem(req.user, req.params.dishId, req.query.memberId)));
 app.delete('/api/cart', requireUser, async (req, res) => res.json(await clearCart(req.user)));
+
+// Group orders: share the cart with a link
+app.get('/api/group/invite/:code', requireUser, async (req, res) => res.json(await invite(req.user, req.params.code)));
+app.post('/api/group/join', requireUser, async (req, res) => res.json(await joinGroup(req.user, req.body?.code)));
+app.post('/api/group', requireUser, async (req, res) => res.json(await createGroup(req.user, req.body)));
+app.patch('/api/group', requireUser, async (req, res) => res.json(await updateGroup(req.user, req.body)));
+app.delete('/api/group', requireUser, async (req, res) => res.json(await leaveGroup(req.user)));
+app.patch('/api/group/members/:id', requireUser, async (req, res) =>
+  res.json(await setLimit(req.user, req.params.id, req.body?.limit)));
+app.delete('/api/group/members/:id', requireUser, async (req, res) => res.json(await removeMember(req.user, req.params.id)));
 
 // Shows the bill and gives a confirmation id. No order is placed here
 app.post('/api/orders/preview', requireUser, async (req, res) => res.json(await previewOrder(req.user, req.body)));
