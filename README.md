@@ -68,7 +68,7 @@ node --env-file=.env eval.js
 |---|---|
 | M1 sign up, log in, profile | Done. Email code at login; diet, allergies, city, addresses, budget |
 | M2 commerce API | Done. `/api/search?q=&cuisine=&veg=&maxPrice=&minRating=&maxEta=` (also as filters in the website search), menus, carts, order steps PLACED to DELIVERED, closed restaurants refused |
-| M3 MCP server | Done. Typed input and output, per-user token, confirmation id required |
+| M3 MCP server | Done. Typed input and output, per-user token, confirmation id required. An order over the saved budget also needs `confirmOverBudget` |
 | M4 Genie | Done. Multi-turn ("make it two", "swap the paneer for something less spicy"), asks when unsure, bill and a "yes" before every order |
 | M5 guardrails in code | Done. Allergen, diet, second yes above Rs 2000, restaurant text never reaches the model |
 | M6 evals | `eval.js`, results below |
@@ -79,7 +79,7 @@ node --env-file=.env eval.js
 | Hinglish | Done |
 | Group orders from a shared link | Done: friend limits, shared or separate delivery, only the owner can order |
 | Time-of-day suggestions | Done. Weather is not used |
-| Light and dark theme | Light by default, switch next to Group order |
+| Light and dark theme | Dark by default, switch next to Group order |
 
 Delivery (Rs 49 for each restaurant) and GST (5% on food, 18% on delivery) are our own rules, so a "under Rs 300" request means the whole bill.
 
@@ -110,6 +110,18 @@ Separately, our own Hinglish checks (not part of the score): 5 of 5 passed.
 Every intent, one by one: [EVAL.md](EVAL.md)
 <!-- eval:end -->
 
+## Eval failures and what I changed
+
+| Run | What failed | Cause and fix |
+|---|---|---|
+| 41 of 45 | "something spicy under 300 that arrives in 30 minutes" | The search used a restaurant's average delivery time, which hid a quick dish. The time limit is now checked for each dish |
+| | "a dessert under 150" (twice) | The model added a dessert that cost over Rs 150 once delivery and GST were added. Code now refuses that add and says the real total |
+| | one more dessert case | Our marking was wrong: an honest "nothing fits, I added nothing" depended on exact wording. The marking was fixed |
+| 37 of 40 | "a vegetarian dinner without dairy under 350" (twice), "get me a light jain lunch" | The run ended with no order after one or two tool calls. The likely cause was a search with filters the user never asked for, which found nothing. Code now searches again without them |
+| 40 of 40 | none | |
+
+Free models answer differently from run to run, so one clean run is not a promise that every run will be clean.
+
 ## AI usage log
 
 I built this with AI, and this is how.
@@ -126,5 +138,6 @@ I built this with AI, and this is how.
 | 25 Dec | Order numbers, bill details, voice typing | Order confirmation sometimes repeated a line; cancel was hard to find |
 | 26 Dec | Group orders, read aloud, suggestions, evals | Read aloud was silent, probably because Hinglish went to a Hindi voice. Suggestions ignored delivery and GST. "Under Rs 300" filtered the dish price, so bills went over |
 | 26 Dec | Memory, live tracking, search filters, dish swap | My eval run passed 41 of 45. A shop's average delivery time hid a quick dish, and the model added a dessert that broke a spending limit; both are now checked in code |
+| 27 Dec | Light theme, a yes for over-budget orders, deployment | Chat bubbles overlapped when the chat filled up, because they were being squeezed. Three intents failed until empty searches were retried |
 
 What I learned: the model is good at understanding people, but anything that must never go wrong (allergies, money, placing an order) has to be decided by code.

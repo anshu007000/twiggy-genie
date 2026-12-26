@@ -11,6 +11,9 @@ flowchart LR
   M --> R
   R --> D[(Postgres)]
   R --> J[Restaurants and dishes<br/>data/*.json]
+  G --> P[Memory<br/>memory.js]
+  P --> D
+  S -->|live order status| B
 ```
 
 One Node process serves the page, the REST API, `/mcp` and Genie. The website, Genie and outside assistants all reach the same rule files, so there is no second path that skips a check.
@@ -37,6 +40,10 @@ One Node process serves the page, the REST API, `/mcp` and Genie. The website, G
 2. **Everything else goes to the model** with the MCP tools. If no exact dish is named, it searches, shows up to three picks and asks which one. It adds only when a dish is named or chosen.
 3. **An order is never placed in one step.** The bill is shown first.
 
+## Memory
+
+Genie remembers only four kinds of thing the user says about themselves: likes, dislikes, allergies and diet. Plain code finds them, not the model, so small talk and questions are never stored. It is on by default, and the profile page lists everything with a delete button and an off switch. "Your usual" is not stored; it is worked out from past orders.
+
 ## Data
 
 | Table | Holds |
@@ -59,5 +66,5 @@ Restaurants and dishes are read from JSON into memory: they do not change, and s
 - **Delivery time uses the city centre** as the user's spot, because addresses are free text with no map position.
 - **Free models** limit requests per minute and per day, so there is a spare key, a backup provider, and code answers for clear cases.
 - **One HTML file for the page**: no build step, but it is large and would be split next.
-- **Group carts and orders are refreshed every few seconds** instead of pushed; simple, and enough at this size.
+- **Order status is pushed into the chat** (server-sent events, checked every 5 seconds). Group carts and the orders page are still refreshed on a timer; simple, and enough at this size.
 - **Voice** sends audio to the AI provider; if it is unavailable, typing still works.
