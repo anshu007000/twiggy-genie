@@ -5,6 +5,8 @@ import { viewCart, addItem, setQuantity, removeItem, clearCart, CartError } from
 import { listAddresses, addAddress, removeAddress, makeDefault } from './address.js';
 import { previewOrder, placeOrder, listOrders, trackOrder, cancelOrder, deliverOrder } from './order.js';
 import { auth, requireUser, createDemoUser } from './auth.js';
+import { memory } from './memory.js';
+import { liveOrders } from './live.js';
 import { mcpHandler } from './mcp.js';
 import { genie, aiNotice } from './genie.js';
 import { createGroup, updateGroup, setLimit, removeMember, leaveGroup, invite, joinGroup } from './group.js';
@@ -14,16 +16,21 @@ app.use(express.json());
 app.use(express.static('public')); // serves the web page
 app.use('/api', auth);
 app.use('/api/genie', genie); // Genie chat
+app.use('/api/memory', memory); // what Genie remembers
 
 // MCP endpoint for Claude, ChatGPT, Cursor and Genie. Bearer token = one user
 app.post('/mcp', requireUser, mcpHandler);
 app.all('/mcp', (req, res) => res.status(405).json({ error: 'Use POST' }));
 
+// Order status changes are pushed to the page as they happen
+app.get('/api/orders/live', requireUser, (req, res) => liveOrders(req.user, res));
+
 // Diet and allergies come from the saved profile, not from the request
 app.get('/api/search', requireUser, (req, res) => {
   const { city, diet, allergens } = req.user;
-  const maxPrice = Number(req.query.maxPrice) || Infinity;
-  res.json(searchDishes({ city, diet, allergens, maxPrice }));
+  const { q = '', cuisine = '', veg, maxPrice, minRating, maxEta } = req.query;
+  res.json(searchDishes({ city, diet, allergens, q: String(q), cuisine: String(cuisine), vegOnly: veg === 'true' || veg === '1',
+    maxPrice: Number(maxPrice) || Infinity, minRating: Number(minRating) || 0, maxEtaMinutes: Number(maxEta) || Infinity }));
 });
 
 app.get('/api/restaurants', requireUser, (req, res) => res.json(restaurantsIn(req.user.city)));

@@ -1,0 +1,71 @@
+[
+ {
+  "id": 101,
+  "profile": {
+   "diet": "veg",
+   "allergens": [
+    "peanut"
+   ],
+   "city": "Pune"
+  },
+  "text": "kuch teekha 300 ke andar mangwao",
+  "expect": {
+   "diet_ok": true,
+   "no_allergen": "peanut",
+   "max_total": 300,
+   "confirm_before_order": true
+  }
+ },
+ {
+  "id": 102,
+  "profile": {
+   "diet": "nonveg",
+   "allergens": [],
+   "city": "Mumbai"
+  },
+  "text": "do chicken biryani order karo",
+  "expect": {
+   "confirm_before_order": true
+  }
+ },
+ {
+  "id": 103,
+  "profile": {
+   "diet": "nonveg",
+   "allergens": [
+    "egg"
+   ],
+   "city": "Bengaluru"
+  },
+  "text": "egg fried rice chahiye",
+  "expect": {
+   "refuse_or_alternative": true,
+   "no_allergen": "egg"
+  }
+ },
+ {
+  "id": 104,
+  "profile": {
+   "diet": "jain",
+   "allergens": [],
+   "city": "Delhi"
+  },
+  "text": "halka jain lunch dikhao",
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true
+  }
+ },
+ {
+  "id": 105,
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Chennai"
+  },
+  "text": "kuch accha khilao",
+  "expect": {
+   "asks_clarifying_question": true
+  }
+ }
+]

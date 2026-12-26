@@ -20,7 +20,8 @@ export function isSafe(dish, { diet, allergens }) {
     && dietRules[diet](dish) && !dish.allergens.some((a) => allergens.includes(a));
 }
 
-export function searchDishes({ city, diet, allergens = [], maxPrice = Infinity }) {
+// ETA = prep time + 5 min + 3 min per km from the city centre
+export function searchDishes({ city, diet, allergens = [], maxPrice = Infinity, cuisine = '', vegOnly = false, minRating = 0, maxEtaMinutes = Infinity, q = '' }) {
   const allowed = dietRules[diet];
   if (!allowed) return []; // unknown diet: show nothing, to be safe
 
@@ -33,10 +34,15 @@ export function searchDishes({ city, diet, allergens = [], maxPrice = Infinity }
     .filter((d) => open.has(d.restaurant_id))
     .filter(allowed)
     .filter((d) => !d.allergens.some((a) => allergens.includes(a)))
-    .filter((d) => d.price <= maxPrice)
-    .sort((a, b) => b.rating - a.rating)
-    .slice(0, 20)
-    .map((d) => ({ ...d, restaurant: open.get(d.restaurant_id).name }));
+    .filter((d) => d.price <= maxPrice && d.rating >= minRating && (!vegOnly || d.veg_type === 'veg')
+      && open.get(d.restaurant_id).cuisine.toLowerCase().includes(String(cuisine).toLowerCase())
+      // the words typed may be in the dish, the restaurant or the cuisine
+      && `${d.name} ${open.get(d.restaurant_id).name} ${open.get(d.restaurant_id).cuisine}`.toLowerCase().includes(String(q).trim().toLowerCase()))
+    .map((d) => ({ ...d, restaurant: open.get(d.restaurant_id).name,
+      etaMinutes: Math.round(d.prep_minutes + 5 + 3 * km(centreOf(city), open.get(d.restaurant_id))) }))
+    .filter((d) => d.etaMinutes <= maxEtaMinutes)
+    .sort((a, b) => b.rating - a.rating || a.price - b.price)
+    .slice(0, 40);
 }
 
 const km = (a, b) => { // straight-line distance in km
@@ -46,13 +52,17 @@ const km = (a, b) => { // straight-line distance in km
   return 12742 * Math.asin(Math.sqrt(h));
 };
 
+const centreOf = (city) => { // we do not have the user's exact spot, so the city centre stands in
+  const inCity = restaurants.filter((r) => r.city === city);
+  return { lat: inCity.reduce((s, r) => s + r.lat, 0) / inCity.length, lng: inCity.reduce((s, r) => s + r.lng, 0) / inCity.length };
+};
+
 // Restaurants for the agent. Only dishes that are safe for this user are counted.
-// ETA = average prep time of those dishes + 5 min + 3 min per km from the city centre
+// A dish's ETA = its prep time + 5 min + 3 min per km from the city centre; a shop shows the average of those
 // (we do not have the user's exact coordinates yet, so the centre stands in)
 export function findRestaurants(user, f = {}, { shops = 10, perShop = 3 } = {}) {
   const inCity = restaurants.filter((r) => r.city === user.city);
-  const centre = { lat: inCity.reduce((s, r) => s + r.lat, 0) / inCity.length,
-    lng: inCity.reduce((s, r) => s + r.lng, 0) / inCity.length };
+  const centre = centreOf(user.city);
   const has = (text, part) => String(text).toLowerCase().includes(String(part).toLowerCase());
   const hasWords = (name, asked) => (String(asked).toLowerCase().match(/[a-z0-9]+/g) ?? []).every((word) => has(name, word));
   const found = [];
@@ -60,11 +70,11 @@ export function findRestaurants(user, f = {}, { shops = 10, perShop = 3 } = {}) 
     if (!r.is_open || (f.cuisine && !has(r.cuisine, f.cuisine)) || r.rating < (f.minRating ?? 0)) continue;
     const fits = dishes.filter((d) => d.restaurant_id === r.id && isSafe(d, user)
       && (!f.vegOnly || d.veg_type === 'veg') && d.price <= (f.maxPrice ?? Infinity)
-      && d.spice_level >= (f.minSpice ?? 0) && (!f.dishQuery || hasWords(d.name, f.dishQuery)));
+      && d.spice_level >= (f.minSpice ?? 0) && d.spice_level <= (f.maxSpice ?? 5) && (!f.dishQuery || hasWords(d.name, f.dishQuery))
+      && Math.round(d.prep_minutes + 5 + 3 * km(centre, r)) <= (f.maxEtaMinutes ?? Infinity));
     if (!fits.length) continue;
     const prep = fits.reduce((s, d) => s + d.prep_minutes, 0) / fits.length;
     const etaMinutes = Math.round(prep + 5 + 3 * km(centre, r));
-    if (etaMinutes > (f.maxEtaMinutes ?? Infinity)) continue;
     const topDishes = fits.sort((a, b) => b.rating - a.rating).slice(0, perShop)
       .map(({ id, name, price, rating, spice_level, veg_type, jain_friendly }) =>
         ({ id, name, price, rating, spice_level, veg_type, jain_friendly }));

@@ -1,6 +1,6 @@
 import pg from 'pg';
 
-const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL?.replace(/sslmode=(require|prefer|verify-ca)\b/, 'sslmode=verify-full') });
 
 export const query = (sql, params) => pool.query(sql, params);
 export const close = () => pool.end();
@@ -41,6 +41,16 @@ export const setup = () => query(`
   -- Tastes the user likes. Only a hint for suggestions, never a safety rule
   ALTER TABLE users ADD COLUMN IF NOT EXISTS likes TEXT[] NOT NULL DEFAULT '{}';
   ALTER TABLE users ADD COLUMN IF NOT EXISTS verified BOOLEAN NOT NULL DEFAULT false;
+  -- Genie's memory: on unless the user switches it off
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS memory_on BOOLEAN NOT NULL DEFAULT true;
+  CREATE TABLE IF NOT EXISTS memories (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,
+    value TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (user_id, kind, value)
+  );
   CREATE TABLE IF NOT EXISTS tokens (
     token_hash TEXT PRIMARY KEY,
     user_id INTEGER NOT NULL REFERENCES users(id),

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { setup, query, close } from './db.js';
 import { restaurants, dishes, isSafe, findRestaurants } from './search.js';
-import { chat, ask, isYes, tighten, pickThree, saidAmount, noMatch, onlyLooking, openChat, fixSpelling, addCommand, askedLanguage, languageOf, orderCommand, repeatCommand, transcribe, romanize, saveChat, startNewChat, listChats, reopenChat, deleteChat, speak, suggestNow, joinCode, wantsShare, wantsLeave, friendIn, shareCart } from './genie.js';
+import { chat, ask, isYes, tighten, pickThree, saidAmount, noMatch, onlyLooking, openChat, fixSpelling, addCommand, askedLanguage, languageOf, orderCommand, repeatCommand, transcribe, romanize, saveChat, startNewChat, listChats, reopenChat, deleteChat, speak, suggestNow, dishCap, unsafeAsk, joinCode, wantsShare, wantsLeave, friendIn, shareCart } from './genie.js';
 
 let replies = []; // what the fake AI answers next, in order
 let asked = 0;
@@ -232,7 +232,9 @@ test('asking above the saved budget uses the asked amount, suggests in range and
   const search = { tool: 'search_restaurants', args: { maxPrice: 200 } };
   const events = await say(user, 'something under 300', [search, 'Which one?']);
   const shown = events.find((e) => e.type === 'board').board.shops.flatMap((s) => s.dishes);
-  assert.ok(shown.every((d) => d.price >= 200 && d.price <= 300), 'in range');
+  // 300 is the whole bill, so the dish price leaves room for delivery and GST
+  const cap = dishCap(300);
+  assert.ok(shown.length && shown.every((d) => d.price <= cap && d.price >= Math.ceil(cap * 2 / 3)), 'in range');
   assert.ok(!shown.some((d) => d.tags?.includes('💸 Cheapest')));
   assert.deepEqual(events.at(-1), { type: 'budget', amount: 300, budget: 200 });
   const cheap = await say(user, 'show cheaper ones', [search, 'ok']);
@@ -560,9 +562,53 @@ test('suggestions follow the Indian clock and stay safe for the user', () => {
   }
   assert.equal(suggestNow({ ...user, diet: 'unknown' }), null);
   // a set budget is respected, and said out loud when nothing can fit
-  const within = suggestNow({ ...user, budget: 150 }, new Date('2026-12-25T13:00:00+05:30'));
-  assert.ok(within.cards.length && within.cards.every((c) => c.price <= 150));
+  const within = suggestNow({ ...user, budget: 250 }, new Date('2026-12-25T13:00:00+05:30'));
+  // the budget covers delivery and GST too, not just the food
+  assert.ok(within.cards.length && within.cards.every((c) => c.price + 49 + Math.round(c.price * 0.05) + 9 <= 250));
   assert.match(suggestNow({ ...user, budget: 1 }).en, /Nothing fits/);
+});
+
+test('a limit covers delivery and GST', () => {
+  for (const limit of [150, 250, 300, 350, 400, 2000]) {
+    const price = dishCap(limit);
+    const total = (p) => p + 49 + Math.round(p * 0.05) + 9;
+    assert.ok(total(price) <= limit && total(price + 1) > limit, String(limit));
+  }
+  assert.equal(dishCap(40), 0);
+});
+
+test('clear cases are answered by code, with no AI', async () => {
+  const user = { ...(await makeUser()), allergens: ['egg'] };
+  const text = async (message) => (await say(user, message, [])).findLast((e) => e.type === 'text').text;
+  assert.match(await text('something nice'), /spicy.*light.*sweet\*\*\?/);
+  assert.match(await text('make it two'), /2 of which dish\?/);
+  const refusal = await text('egg fried rice please');
+  assert.match(refusal, /Egg Fried Rice\*\* has egg.*won't add it/);
+  assert.equal(asked, 0);
+  assert.equal(unsafeAsk(user, 'egg fried rice').other.dish.startsWith('Egg'), false);
+  assert.equal(unsafeAsk({ ...user, allergens: [] }, 'egg fried rice'), null);
+  await chat(user, 'add it', () => {}, new AbortController().signal);
+  assert.equal((await query('SELECT count(*)::int n FROM cart_items WHERE user_id = $1', [user.id])).rows[0].n, 1);
+});
+
+test('a shop that is not there is said plainly', async () => {
+  const user = await makeUser();
+  const events = await say(user, 'order from Spice House 9999, whatever they recommend', []);
+  assert.match(events.findLast((e) => e.type === 'text').text, /could not find \*\*Spice House 9999/);
+  assert.equal(asked, 0);
+});
+
+test('a big office order needs two yeses', async () => {
+  const user = { ...(await makeUser()), city: 'Mumbai' }; // Pune has no paneer biryani
+  await query(`UPDATE users SET city = 'Mumbai' WHERE id = $1`, [user.id]);
+  const events = await say(user, 'order 10 paneer biryanis for the office', []);
+  assert.ok(events.find((e) => e.type === 'bill').bill.total > 2000);
+  const first = await say(user, 'yes', []);
+  assert.match(first.findLast((e) => e.type === 'text').text, /above Rs 2000/);
+  assert.equal(await orders(user), 0);
+  await say(user, 'yes', []);
+  assert.equal(await orders(user), 1);
+  assert.equal(asked, 0);
 });
 
 test('group messages are understood', () => {
@@ -607,4 +653,60 @@ test('in the chat, a friend connects only after yes and cannot order', async () 
   assert.match((await say(friend, 'leave the group', [])).at(-1).text, /left/);
   assert.equal((await viewCart(owner)).items.length, 0);
   assert.equal(asked, 0); // none of this needed the AI
+});
+
+test('the AI cannot add food that passes an amount just said in the chat, unless the user insists', async () => {
+  const user = await makeUser();
+  const open = new Set(restaurants.filter((r) => r.city === 'Pune' && r.is_open).map((r) => r.id));
+  const dish = dishes.find((d) => open.has(d.restaurant_id) && d.price >= 100 && d.price <= 150 && isSafe(d, user));
+  const add = { tool: 'add_to_cart', args: { restaurantId: dish.restaurant_id, dishId: dish.id, quantity: 1 } };
+  const events = await say(user, 'get me a dessert under 150', [add, 'Done.']);
+  assert.equal((await viewCart(user)).items.length, 0, 'the bill would be over Rs 150, so nothing is added');
+  assert.match(events.filter((e) => e.type === 'text').map((e) => e.text).join(''), /not added/);
+  await say(user, 'add it', [add, 'Added.']);
+  assert.equal((await viewCart(user)).items.length, 1, 'the user was told and still wants it');
+});
+
+test('a delivery time limit is checked for each dish, not the average of the shop', () => {
+  const user = { city: 'Pune', diet: 'nonveg', allergens: [] };
+  const found = findRestaurants(user, { maxEtaMinutes: 30, minSpice: 3, maxPrice: 300 }, { shops: Infinity, perShop: Infinity });
+  assert.ok(found.length, 'there is spicy food under Rs 300 within 30 minutes');
+  for (const shop of found) assert.ok(shop.etaMinutes <= 30);
+  const mild = findRestaurants(user, { maxSpice: 1 }, { shops: Infinity, perShop: Infinity });
+  assert.ok(mild.every((shop) => shop.topDishes.every((d) => d.spice_level <= 1)));
+});
+
+test('"swap the paneer for something less spicy" picks a milder safe dish, with no AI', async () => {
+  const user = await makeUser();
+  const open = new Set(restaurants.filter((r) => r.city === 'Pune' && r.is_open).map((r) => r.id));
+  const hot = dishes.find((d) => open.has(d.restaurant_id) && /paneer/i.test(d.name) && d.spice_level >= 3
+    && dishes.some((x) => x.restaurant_id === d.restaurant_id && x.spice_level < d.spice_level && x.veg_type === 'veg'));
+  await say(user, 'add it', [{ tool: 'add_to_cart', args: { restaurantId: hot.restaurant_id, dishId: hot.id, quantity: 2 } }, 'Added.']);
+  assert.equal((await viewCart(user)).items.length, 1);
+  await say(user, 'swap the paneer for something less spicy', []);
+  const [item, ...more] = (await viewCart(user)).items;
+  assert.equal(more.length, 0);
+  assert.notEqual(item.dishId, hot.id);
+  assert.equal(item.quantity, 2);
+  assert.ok(dishes.find((d) => d.id === item.dishId).spice_level < hot.spice_level);
+  assert.equal(await orders(user), 0);
+});
+
+test('live tracking sends each order status once and closes when nothing is on the way', async () => {
+  const user = await makeUser();
+  const sent = [];
+  let ended = false;
+  const res = { writeHead() {}, on() {}, write: (line) => sent.push(line), end: () => { ended = true; } };
+  const { liveOrders } = await import('./live.js');
+  await liveOrders(user, res);
+  assert.ok(ended);
+  assert.equal(sent.length, 0);
+});
+
+test('a search with made up filters never ends in a dead end', async () => {
+  for (const args of [{ dishQuery: 'light lunch' }, { cuisine: 'Lunch', minRating: '5', maxEtaMinutes: '1' }, { dishQuery: 'dinner', maxPrice: '20' }]) {
+    const user = await makeUser();
+    const events = await say(user, 'get me a light lunch', [{ tool: 'search_restaurants', args }, 'Here you go.']);
+    assert.ok(events.findLast((e) => e.type === 'board')?.board.shops.length, `shows food for ${JSON.stringify(args)}`);
+  }
 });

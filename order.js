@@ -81,7 +81,9 @@ export async function previewOrder(user, { addressId = null } = {}) {
 }
 
 // Works only with this user's own, unexpired id, and only if nothing changed since
-export async function placeOrder(user, { confirmationId, paymentMethod = 'cod', confirmLarge = false } = {}) {
+// askOverBudget is set by MCP: an AI must warn the user and get a yes before passing confirmOverBudget.
+// On the website the person sees the warning on the bill, so it stays a warning there
+export async function placeOrder(user, { confirmationId, paymentMethod = 'cod', confirmLarge = false, confirmOverBudget = false } = {}, { askOverBudget = false } = {}) {
   if (!['cod', 'upi'].includes(paymentMethod))
     throw new CartError(400, 'BAD_PAYMENT', 'Choose cash on delivery or UPI');
   return transaction(user.id, async (db) => {
@@ -94,6 +96,12 @@ export async function placeOrder(user, { confirmationId, paymentMethod = 'cod', 
       throw new CartError(409, 'BILL_CHANGED', 'Your cart or address changed. Please check out again');
     if (bill.total > CONFIRM_ABOVE && confirmLarge !== true)
       throw new CartError(409, 'CONFIRM_LARGE', `This order is above Rs ${CONFIRM_ABOVE}. Please confirm again`);
+    if (askOverBudget && confirmOverBudget !== true) {
+      const budget = bill.people ? (await viewCart(user, db)).budget : user.budget;
+      const over = extras(user, bill, budget).overBudgetBy;
+      if (over > 0) throw new CartError(409, 'CONFIRM_OVER_BUDGET',
+        `This order is Rs ${over} over the user's budget of Rs ${budget}. Tell the user, and if they say yes send confirmOverBudget=true`);
+    }
 
     const orderId = randomUUID();
     await db.query('INSERT INTO orders (id, user_id, bill, payment_method) VALUES ($1, $2, $3, $4)',

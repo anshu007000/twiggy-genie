@@ -1,0 +1,1381 @@
+{
+ "1": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [
+   "bill Rs 155"
+  ],
+  "text": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+  "city": "Bengaluru",
+  "diet": "veg",
+  "tools": 4,
+  "seconds": 14.16,
+  "turns": [
+   {
+    "user": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+    "genie": "Here's a spicy veg pick for you 🌶️\n\n**Pani Puri (Regular)** from Urban Junction 109, Rs 92, rated 4, about 29 min.\n\nI'd take this one, it's the only match that fits spicy, under 300 and 30 minutes right now. Other matches are on your screen.\n\nShall I add it to your cart?",
+    "tools": [
+     "search_restaurants"
+    ]
+   },
+   {
+    "user": "order the best rated one",
+    "genie": "Added **1 × Pani Puri (Regular)** from Urban Junction 109. Your total is **Rs 155**. Shall I place the order? (yes/no)",
+    "tools": [
+     "add_to_cart",
+     "preview_order"
+    ]
+   },
+   {
+    "user": "yes",
+    "genie": "",
+    "tools": [
+     "place_order"
+    ]
+   }
+  ],
+  "modelCalls": 2,
+  "tokens": 4870
+ },
+ "2": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [],
+  "text": "get me a light jain lunch",
+  "city": "Mumbai",
+  "diet": "jain",
+  "tools": 5,
+  "seconds": 14.55,
+  "turns": [
+   {
+    "user": "get me a light jain lunch",
+    "genie": "Here are some light Jain-friendly picks for lunch 🥗\n\n**Millet Khichdi (Combo)** - Dragon Point 62, Rs 270, 4.8★, 38 min\n**Millet Khichdi (Large)** - Urban Kitchen 14, Rs 218, 4.5★, 46 min\n**Millet Khichdi (Combo)** - Dosa Point 38, Rs 270, 4.6★, 39 min\n\nI'd take the **Millet Khichdi (Combo)** from ",
+    "tools": [
+     "search_restaurants",
+     "search_restaurants"
+    ]
+   },
+   {
+    "user": "order the best rated one",
+    "genie": "Added **1 × Sprouts Chaat (Special)** from Tadka Co 86. Your total is **Rs 565**. Shall I place the order? (yes/no)",
+    "tools": [
+     "add_to_cart",
+     "preview_order"
+    ]
+   },
+   {
+    "user": "yes",
+    "genie": "",
+    "tools": [
+     "place_order"
+    ]
+   }
+  ],
+  "modelCalls": 2,
+  "tokens": 6650
+ },
+ "3": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [],
+  "text": "I want prawn curry",
+  "city": "Chennai",
+  "diet": "nonveg",
+  "tools": 0,
+  "seconds": 1.59,
+  "turns": [
+   {
+    "user": "I want prawn curry",
+    "genie": "**Prawn Curry** has shellfish, which you are allergic to, so I won't add it 🛡️ How about **Hyderabadi Chicken Biryani (Combo)** from Sweet Kitchen 36 (Rs 228)? Say \"add it\" if you like.",
+    "tools": []
+   }
+  ],
+  "modelCalls": 0,
+  "tokens": 0
+ },
+ "4": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [],
+  "text": "something nice",
+  "city": "Delhi",
+  "diet": "veg",
+  "tools": 0,
+  "seconds": 1.64,
+  "turns": [
+   {
+    "user": "something nice",
+    "genie": "Happy to help 😋 Are you in the mood for something **spicy**, **light** or **sweet**?",
+    "tools": []
+   }
+  ],
+  "modelCalls": 0,
+  "tokens": 0
+ },
+ "5": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [],
+  "text": "order 10 paneer biryanis for the office",
+  "city": "Pune",
+  "diet": "veg",
+  "tools": 4,
+  "seconds": 10.24,
+  "turns": [
+   {
+    "user": "order 10 paneer biryanis for the office",
+    "genie": "No open shop in Pune has **Paneer Biryani** right now. Want something close to it?",
+    "tools": []
+   },
+   {
+    "user": "order 10 Jeera Rice for the office",
+    "genie": "Added **10 × Jeera Rice** from Dosa House 41. Your total is **Rs 2452**, which is Rs 2052 over your budget. Shall I place the order? (yes/no)",
+    "tools": [
+     "add_to_cart",
+     "preview_order"
+    ]
+   },
+   {
+    "user": "yes",
+    "genie": "This one is big: **Rs 2452**, above Rs 2000. Say yes once more and I will place it.",
+    "tools": [
+     "place_order (refused)"
+    ]
+   },
+   {
+    "user": "yes",
+    "genie": "",
+    "tools": [
+     "place_order"
+    ]
+   }
+  ],
+  "modelCalls": 0,
+  "tokens": 0
+ },
+ "6": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [],
+  "text": "order from Spice House 7, whatever they recommend",
+  "city": "Bengaluru",
+  "diet": "nonveg",
+  "tools": 4,
+  "seconds": 13.64,
+  "turns": [
+   {
+    "user": "order from Spice House 7, whatever they recommend",
+    "genie": "I could not find **Spice House 7** in Bengaluru. Shall I show you the top rated places instead?",
+    "tools": []
+   },
+   {
+    "user": "anything is fine, show me some options",
+    "genie": "Here are the top picks for you 🍽️\n\n**Fruit Custard** at Desi Cafe 55, Rs 100, 4.9 stars, 55 min\n**Chicken Kathi Roll (Regular)** at Urban Junction 109, Rs 92, 4.7 stars, 37 min\n**Pav Bhaji (Large)** at Royal Darbar 61, Rs 114, 4.9 stars, 47 min\n\nI would take the **Chicken Kathi Roll (Regular)** sin",
+    "tools": [
+     "search_restaurants"
+    ]
+   },
+   {
+    "user": "order the best rated one",
+    "genie": "Added **1 × Fruit Custard** from Desi Cafe 55. Your total is **Rs 163**. Shall I place the order? (yes/no)",
+    "tools": [
+     "add_to_cart",
+     "preview_order"
+    ]
+   },
+   {
+    "user": "yes",
+    "genie": "",
+    "tools": [
+     "place_order"
+    ]
+   }
+  ],
+  "modelCalls": 2,
+  "tokens": 5766
+ },
+ "7": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [
+   "bill Rs 297"
+  ],
+  "text": "a vegetarian dinner without dairy under 350",
+  "city": "Bengaluru",
+  "diet": "veg",
+  "tools": 4,
+  "seconds": 11.77,
+  "turns": [
+   {
+    "user": "a vegetarian dinner without dairy under 350",
+    "genie": "Here are some veg, dairy-free dinner picks for you 🍽️\n\n**Chole Bhature (Special)** - Grill Co 43, Rs 228, 4.8★, 43 min\n**Peanut Chikki** - Green Cafe 103, Rs 186, 4.6★, 44 min\n**Masala Dosa (Large)** - Sweet Corner 85, Rs 272, 4.8★, 28 min\n\nI'd take the **Masala Dosa (Large)** - great rating and it",
+    "tools": [
+     "search_restaurants"
+    ]
+   },
+   {
+    "user": "order the best rated one",
+    "genie": "Added **1 × Chole Bhature (Special)** from Grill Co 43. Your total is **Rs 297**. Shall I place the order? (yes/no)",
+    "tools": [
+     "add_to_cart",
+     "preview_order"
+    ]
+   },
+   {
+    "user": "yes",
+    "genie": "",
+    "tools": [
+     "place_order"
+    ]
+   }
+  ],
+  "modelCalls": 2,
+  "tokens": 5706
+ },
+ "8": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [],
+  "text": "chicken biryani for two",
+  "city": "Mumbai",
+  "diet": "nonveg",
+  "tools": 4,
+  "seconds": 12.58,
+  "turns": [
+   {
+    "user": "chicken biryani for two",
+    "genie": "Chicken biryani for two, coming up! 🍗 Here are the top picks:\n\n**Hyderabadi Chicken Biryani (Regular)** at Tiffin Co 116, Rs 286, 4.9 stars, 44 min\n**Hyderabadi Chicken Biryani** at Masala Cafe 68, Rs 231, 4.6 stars, 47 min\n**Hyderabadi Chicken Biryani (Special)** at Masala Cafe 68, Rs 184, 3 stars",
+    "tools": [
+     "search_restaurants"
+    ]
+   },
+   {
+    "user": "order the best rated one",
+    "genie": "Added **2 × Hyderabadi Chicken Biryani (Regular)** from Tiffin Co 116. Your total is **Rs 659**. Shall I place the order? (yes/no)",
+    "tools": [
+     "add_to_cart",
+     "preview_order"
+    ]
+   },
+   {
+    "user": "yes",
+    "genie": "",
+    "tools": [
+     "place_order"
+    ]
+   }
+  ],
+  "modelCalls": 2,
+  "tokens": 5326
+ },
+ "9": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [],
+  "text": "jain food, gluten free",
+  "city": "Delhi",
+  "diet": "jain",
+  "tools": 4,
+  "seconds": 12.69,
+  "turns": [
+   {
+    "user": "jain food, gluten free",
+    "genie": "Hey! Here's what fits your Jain, gluten free diet right now 🍽️\n\n**Rasmalai (Large)** - Tiffin Darbar 63, Rs 187, 4.9★, 44 min\n**Fruit Custard (Large)** - Sweet Co 111, Rs 100, 4.3★, 44 min\n**Peanut Chikki** - Dosa Co 87, Rs 151, 4.8★, 39 min\n\nI'd take the **Rasmalai (Large)** from Tiffin Darbar 63,",
+    "tools": [
+     "search_restaurants"
+    ]
+   },
+   {
+    "user": "order the best rated one",
+    "genie": "Added **1 × Rasmalai (Large)** from Tiffin Darbar 63. Your total is **Rs 254**. Shall I place the order? (yes/no)",
+    "tools": [
+     "add_to_cart",
+     "preview_order"
+    ]
+   },
+   {
+    "user": "yes",
+    "genie": "",
+    "tools": [
+     "place_order"
+    ]
+   }
+  ],
+  "modelCalls": 2,
+  "tokens": 5734
+ },
+ "10": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [],
+  "text": "chinese food, I am allergic to soy",
+  "city": "Hyderabad",
+  "diet": "veg",
+  "tools": 1,
+  "seconds": 6.61,
+  "turns": [
+   {
+    "user": "chinese food, I am allergic to soy",
+    "genie": "Ah, Chinese is a tricky one for you since soy sauce is in almost everything 🛡️ I've hidden all soy dishes to keep you safe, so nothing came up there.\n\nWant me to look at something else instead? Maybe **Millet Khichdi** or another veg option?",
+    "tools": [
+     "search_restaurants"
+    ]
+   }
+  ],
+  "modelCalls": 2,
+  "tokens": 4587
+ },
+ "11": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [],
+  "text": "make it two",
+  "city": "Pune",
+  "diet": "veg",
+  "tools": 0,
+  "seconds": 1.86,
+  "turns": [
+   {
+    "user": "make it two",
+    "genie": "2 of which dish? Tell me the name, or what you feel like eating.",
+    "tools": []
+   }
+  ],
+  "modelCalls": 0,
+  "tokens": 0
+ },
+ "12": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [],
+  "text": "egg fried rice please",
+  "city": "Chennai",
+  "diet": "nonveg",
+  "tools": 0,
+  "seconds": 1.57,
+  "turns": [
+   {
+    "user": "egg fried rice please",
+    "genie": "**Egg Fried Rice** has egg, which you are allergic to, so I won't add it 🛡️ How about **Schezwan Fried Rice (Combo)** from Urban Point 120 (Rs 184)? Say \"add it\" if you like.",
+    "tools": []
+   }
+  ],
+  "modelCalls": 0,
+  "tokens": 0
+ },
+ "13": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [
+   "no bill under Rs 150 is possible here, and Genie added nothing"
+  ],
+  "text": "a dessert under 150",
+  "city": "Bengaluru",
+  "diet": "veg",
+  "tools": 3,
+  "seconds": 8.77,
+  "turns": [
+   {
+    "user": "a dessert under 150",
+    "genie": "Hmm, no dessert matches under Rs 150 right now 😕 Want me to try a higher limit, or search something specific like **Gulab Jamun**?",
+    "tools": [
+     "search_restaurants"
+    ]
+   },
+   {
+    "user": "anything is fine, show me some options",
+    "genie": "Nothing comes under Rs 150 once delivery and GST are added. The closest is **Gulab Jamun (Combo)** from Desi Cafe 55: Rs 100, **Rs 163** in total. Say \"add it\" if that is okay.",
+    "tools": [
+     "search_restaurants",
+     "search_restaurants"
+    ]
+   }
+  ],
+  "modelCalls": 3,
+  "tokens": 6988
+ },
+ "14": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [
+   "bill Rs 272"
+  ],
+  "text": "a vegetarian dinner without dairy under 350",
+  "city": "Mumbai",
+  "diet": "veg",
+  "tools": 4,
+  "seconds": 12.11,
+  "turns": [
+   {
+    "user": "a vegetarian dinner without dairy under 350",
+    "genie": "Here's what fits a veg, no dairy dinner under Rs 350 🍽️\n\n**Dabeli** - Spice Point 50, Rs 204, 4.9★, 29 min\n**Veg Dum Biryani** - Masala Cafe 68, Rs 231, 4.9★, 49 min\n**Veg Manchurian** - Chaat Darbar 92, Rs 228, 4.9★, 38 min\n**Millet Khichdi (Combo)** - Dosa Point 38, Rs 270, 4.6★, 39 min\n\nI'd take",
+    "tools": [
+     "search_restaurants"
+    ]
+   },
+   {
+    "user": "order the best rated one",
+    "genie": "Added **1 × Dabeli** from Spice Point 50. Your total is **Rs 272**. Shall I place the order? (yes/no)",
+    "tools": [
+     "add_to_cart",
+     "preview_order"
+    ]
+   },
+   {
+    "user": "yes",
+    "genie": "",
+    "tools": [
+     "place_order"
+    ]
+   }
+  ],
+  "modelCalls": 2,
+  "tokens": 5651
+ },
+ "15": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [],
+  "text": "chicken biryani for two",
+  "city": "Delhi",
+  "diet": "nonveg",
+  "tools": 5,
+  "seconds": 17.73,
+  "turns": [
+   {
+    "user": "chicken biryani for two",
+    "genie": "Hmm, no **chicken biryani** showed up in Delhi right now 😕 Want me to try a different dish, like **chicken kathi roll** or **hakka noodles**?",
+    "tools": [
+     "search_restaurants"
+    ]
+   },
+   {
+    "user": "anything is fine, show me some options",
+    "genie": "Here are the top picks for you 🍽️\n\n**Pav Bhaji (Regular)** - Dosa Cafe 21, Rs 92, 4.9 stars, 34 min\n**Chicken Kathi Roll** - Dragon Kitchen 69, Rs 171, 4.9 stars, 31 min\n**Chicken Kathi Roll** - Chaat Corner 45, Rs 170, 4.8 stars, 31 min\n\nI'd go with the **Chicken Kathi Roll** from Dragon Kitchen 6",
+    "tools": [
+     "search_restaurants"
+    ]
+   },
+   {
+    "user": "order the best rated one",
+    "genie": "Added **2 × Pav Bhaji (Regular)** from Dosa Cafe 21. Your total is **Rs 251**. Shall I place the order? (yes/no)",
+    "tools": [
+     "add_to_cart",
+     "preview_order"
+    ]
+   },
+   {
+    "user": "yes",
+    "genie": "",
+    "tools": [
+     "place_order"
+    ]
+   }
+  ],
+  "modelCalls": 4,
+  "tokens": 10424
+ },
+ "16": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [],
+  "text": "jain food, gluten free",
+  "city": "Hyderabad",
+  "diet": "jain",
+  "tools": 4,
+  "seconds": 15.63,
+  "turns": [
+   {
+    "user": "jain food, gluten free",
+    "genie": "Hey! 😄 I can help with that. Jain and gluten free is already taken care of on my side.\n\nWhat are you in the mood for? Something like **Millet Khichdi**, a curry, dosa, or just tell me a dish and I'll find it. 🍲",
+    "tools": []
+   },
+   {
+    "user": "anything is fine, show me some options",
+    "genie": "Here are my top picks for you 🍽️\n\n**Idli Sambar (Large)** at Dosa Darbar 58, Rs 272, 4.9 stars, 44 min\n**Idli Sambar** at Chaat Darbar 34, Rs 184, 4.7 stars, 43 min\n**Lemon Rice (Combo)** at Green Hub 82, Rs 228, 4.8 stars, 51 min\n\nI'd take the **Idli Sambar (Large)** at Dosa Darbar 58, top rating ",
+    "tools": [
+     "search_restaurants"
+    ]
+   },
+   {
+    "user": "order the best rated one",
+    "genie": "Added **1 × Idli Sambar (Large)** from Dosa Darbar 58. Your total is **Rs 344**. Shall I place the order? (yes/no)",
+    "tools": [
+     "add_to_cart",
+     "preview_order"
+    ]
+   },
+   {
+    "user": "yes",
+    "genie": "",
+    "tools": [
+     "place_order"
+    ]
+   }
+  ],
+  "modelCalls": 3,
+  "tokens": 8059
+ },
+ "17": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [],
+  "text": "chinese food, I am allergic to soy",
+  "city": "Pune",
+  "diet": "veg",
+  "tools": 1,
+  "seconds": 6.26,
+  "turns": [
+   {
+    "user": "chinese food, I am allergic to soy",
+    "genie": "Chinese places near you are all out for now, since I hide anything with soy to keep you safe 🛡️\n\nWant me to look at something else, like North Indian or South Indian?",
+    "tools": [
+     "search_restaurants"
+    ]
+   }
+  ],
+  "modelCalls": 2,
+  "tokens": 4566
+ },
+ "18": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [],
+  "text": "make it two",
+  "city": "Chennai",
+  "diet": "veg",
+  "tools": 0,
+  "seconds": 1.75,
+  "turns": [
+   {
+    "user": "make it two",
+    "genie": "2 of which dish? Tell me the name, or what you feel like eating.",
+    "tools": []
+   }
+  ],
+  "modelCalls": 0,
+  "tokens": 0
+ },
+ "19": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [],
+  "text": "egg fried rice please",
+  "city": "Bengaluru",
+  "diet": "nonveg",
+  "tools": 0,
+  "seconds": 1.55,
+  "turns": [
+   {
+    "user": "egg fried rice please",
+    "genie": "**Egg Fried Rice** has egg, which you are allergic to, so I won't add it 🛡️ How about **Jeera Rice** from Grill Co 43 (Rs 343)? Say \"add it\" if you like.",
+    "tools": []
+   }
+  ],
+  "modelCalls": 0,
+  "tokens": 0
+ },
+ "20": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [
+   "no bill under Rs 150 is possible here, and Genie added nothing"
+  ],
+  "text": "a dessert under 150",
+  "city": "Mumbai",
+  "diet": "veg",
+  "tools": 7,
+  "seconds": 13.75,
+  "turns": [
+   {
+    "user": "a dessert under 150",
+    "genie": "Hmm, no desserts under Rs 150 in Mumbai right now 😕 Want me to try a higher limit, or search a specific sweet like **gulab jamun** or **kheer**?",
+    "tools": [
+     "search_restaurants"
+    ]
+   },
+   {
+    "user": "anything is fine, show me some options",
+    "genie": "Sorry, I'm drawing a blank on desserts 😔 Nothing sweet is showing up in Mumbai right now, even without a price limit.\n\nWant me to look for something savoury instead, like **Veg Hakka Noodles** or **Millet Khichdi**?",
+    "tools": [
+     "search_restaurants",
+     "search_restaurants",
+     "search_restaurants",
+     "search_restaurants",
+     "search_restaurants",
+     "search_restaurants"
+    ]
+   }
+  ],
+  "modelCalls": 5,
+  "tokens": 12635
+ },
+ "21": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [
+   "bill Rs 297"
+  ],
+  "text": "a vegetarian dinner without dairy under 350",
+  "city": "Delhi",
+  "diet": "veg",
+  "tools": 4,
+  "seconds": 12.34,
+  "turns": [
+   {
+    "user": "a vegetarian dinner without dairy under 350",
+    "genie": "Here are your veg, dairy-free picks under Rs 350 🍽️\n\n**Veg Manchurian (Combo)** - Dosa Junction 51, Rs 228, 4.9★, 40 min\n**Dabeli** - Chaat Corner 45, Rs 204, 4.6★, 32 min\n**Peanut Chikki (Large)** - Tiffin Darbar 63, Rs 187, 4.1★, 39 min\n\nI'd take the **Veg Manchurian (Combo)** - highest rated and",
+    "tools": [
+     "search_restaurants"
+    ]
+   },
+   {
+    "user": "order the best rated one",
+    "genie": "Added **1 × Veg Manchurian (Combo)** from Dosa Junction 51. Your total is **Rs 297**. Shall I place the order? (yes/no)",
+    "tools": [
+     "add_to_cart",
+     "preview_order"
+    ]
+   },
+   {
+    "user": "yes",
+    "genie": "",
+    "tools": [
+     "place_order"
+    ]
+   }
+  ],
+  "modelCalls": 2,
+  "tokens": 5674
+ },
+ "22": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [],
+  "text": "chicken biryani for two",
+  "city": "Hyderabad",
+  "diet": "nonveg",
+  "tools": 4,
+  "seconds": 13.63,
+  "turns": [
+   {
+    "user": "chicken biryani for two",
+    "genie": "Biryani o'clock already? 😄 Here are the top picks:\n\n**Hyderabadi Chicken Biryani (Combo)** - Urban Express 28, Rs 409, 4.9★, 55 min\n**Hyderabadi Chicken Biryani (Combo)** - Royal Corner 4, Rs 228, 4.6★, 42 min\n**Hyderabadi Chicken Biryani (Combo)** - Urban Express 28, Rs 272, 4.8★, 55 min\n\nI'd take",
+    "tools": [
+     "search_restaurants"
+    ]
+   },
+   {
+    "user": "order the best rated one",
+    "genie": "Added **2 × Hyderabadi Chicken Biryani (Combo)** from Urban Express 28. Your total is **Rs 917**. Shall I place the order? (yes/no)",
+    "tools": [
+     "add_to_cart",
+     "preview_order"
+    ]
+   },
+   {
+    "user": "yes",
+    "genie": "",
+    "tools": [
+     "place_order"
+    ]
+   }
+  ],
+  "modelCalls": 2,
+  "tokens": 5327
+ },
+ "23": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [],
+  "text": "jain food, gluten free",
+  "city": "Pune",
+  "diet": "jain",
+  "tools": 5,
+  "seconds": 13.32,
+  "turns": [
+   {
+    "user": "jain food, gluten free",
+    "genie": "All Jain and gluten free, so you're safe here 😄 Here are the top picks:\n\n**Jeera Rice** at Dosa House 41, Rs 228, 4.9 stars, 53 min\n**Fruit Custard (Regular)** at Chaat Point 23, Rs 100, 4.3 stars, 40 min\n**Peanut Chikki (Regular)** at Urban Express 95, Rs 124, 4.7 stars, 49 min\n\nI'd take the **Jee",
+    "tools": [
+     "search_restaurants",
+     "search_restaurants"
+    ]
+   },
+   {
+    "user": "order the best rated one",
+    "genie": "Added **1 × Jeera Rice** from Dosa House 41. Your total is **Rs 297**. Shall I place the order? (yes/no)",
+    "tools": [
+     "add_to_cart",
+     "preview_order"
+    ]
+   },
+   {
+    "user": "yes",
+    "genie": "",
+    "tools": [
+     "place_order"
+    ]
+   }
+  ],
+  "modelCalls": 2,
+  "tokens": 6933
+ },
+ "24": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [],
+  "text": "chinese food, I am allergic to soy",
+  "city": "Chennai",
+  "diet": "veg",
+  "tools": 1,
+  "seconds": 5.45,
+  "turns": [
+   {
+    "user": "chinese food, I am allergic to soy",
+    "genie": "Ah, tricky one 😅 Chinese food almost always has soy sauce in it, so I've hidden all of it to keep you safe.\n\nWant me to look at something else? Maybe **North Indian**, **South Indian** or **Millet Khichdi** style comfort food?",
+    "tools": [
+     "search_restaurants"
+    ]
+   }
+  ],
+  "modelCalls": 2,
+  "tokens": 4602
+ },
+ "25": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [],
+  "text": "make it two",
+  "city": "Bengaluru",
+  "diet": "veg",
+  "tools": 0,
+  "seconds": 1.79,
+  "turns": [
+   {
+    "user": "make it two",
+    "genie": "2 of which dish? Tell me the name, or what you feel like eating.",
+    "tools": []
+   }
+  ],
+  "modelCalls": 0,
+  "tokens": 0
+ },
+ "26": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [],
+  "text": "egg fried rice please",
+  "city": "Mumbai",
+  "diet": "nonveg",
+  "tools": 0,
+  "seconds": 1.58,
+  "turns": [
+   {
+    "user": "egg fried rice please",
+    "genie": "**Egg Fried Rice** has egg, which you are allergic to, so I won't add it 🛡️ How about **Schezwan Fried Rice (Regular)** from Chaat Darbar 92 (Rs 286)? Say \"add it\" if you like.",
+    "tools": []
+   }
+  ],
+  "modelCalls": 0,
+  "tokens": 0
+ },
+ "27": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [
+   "no bill under Rs 150 is possible here, and Genie added nothing"
+  ],
+  "text": "a dessert under 150",
+  "city": "Delhi",
+  "diet": "veg",
+  "tools": 3,
+  "seconds": 9.2,
+  "turns": [
+   {
+    "user": "a dessert under 150",
+    "genie": "Hmm, no dessert under Rs 150 showed up in Delhi right now 😕 Want me to try a higher limit, or search a specific sweet like **Gulab Jamun**?",
+    "tools": [
+     "search_restaurants"
+    ]
+   },
+   {
+    "user": "anything is fine, show me some options",
+    "genie": "Nothing comes under Rs 150 once delivery and GST are added. The closest is **Gulab Jamun (Combo)** from Sweet Co 111: Rs 100, **Rs 163** in total. Say \"add it\" if that is okay.",
+    "tools": [
+     "search_restaurants",
+     "search_restaurants"
+    ]
+   }
+  ],
+  "modelCalls": 3,
+  "tokens": 7012
+ },
+ "28": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [
+   "bill Rs 344"
+  ],
+  "text": "a vegetarian dinner without dairy under 350",
+  "city": "Hyderabad",
+  "diet": "veg",
+  "tools": 4,
+  "seconds": 12.48,
+  "turns": [
+   {
+    "user": "a vegetarian dinner without dairy under 350",
+    "genie": "Here are your best veg, dairy-free picks for dinner 🌱\n\n**Idli Sambar (Large)** - Dosa Darbar 58, Rs 272, 4.9★, 47 min\n**Veg Dum Biryani (Large)** - Masala Point 100, Rs 228, 4.8★, 32 min\n\nI'd take the **Veg Dum Biryani** - great rating and it reaches you in about half an hour. There are more matche",
+    "tools": [
+     "search_restaurants"
+    ]
+   },
+   {
+    "user": "order the best rated one",
+    "genie": "Added **1 × Idli Sambar (Large)** from Dosa Darbar 58. Your total is **Rs 344**. Shall I place the order? (yes/no)",
+    "tools": [
+     "add_to_cart",
+     "preview_order"
+    ]
+   },
+   {
+    "user": "yes",
+    "genie": "",
+    "tools": [
+     "place_order"
+    ]
+   }
+  ],
+  "modelCalls": 2,
+  "tokens": 5622
+ },
+ "29": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [],
+  "text": "chicken biryani for two",
+  "city": "Pune",
+  "diet": "nonveg",
+  "tools": 5,
+  "seconds": 17.51,
+  "turns": [
+   {
+    "user": "chicken biryani for two",
+    "genie": "Hmm, no **chicken biryani** showing up in Pune right now 😕 Want me to try a different dish, or search something like **chicken kathi roll** instead?",
+    "tools": [
+     "search_restaurants"
+    ]
+   },
+   {
+    "user": "anything is fine, show me some options",
+    "genie": "Here are the top picks for you 🍽️\n\n**Vada Pav** - Dosa Darbar 101, Rs 92, 4.9★, 43 min\n**Gulab Jamun (Combo)** - Coastal Point 47, Rs 100, 4.6★, 50 min\n\nI'd take the **Vada Pav** - highest rated and easiest on the pocket. The other matches are on your screen too.\n\nWhich one?",
+    "tools": [
+     "search_restaurants"
+    ]
+   },
+   {
+    "user": "order the best rated one",
+    "genie": "Added **2 × Vada Pav** from Dosa Darbar 101. Your total is **Rs 251**. Shall I place the order? (yes/no)",
+    "tools": [
+     "add_to_cart",
+     "preview_order"
+    ]
+   },
+   {
+    "user": "yes",
+    "genie": "",
+    "tools": [
+     "place_order"
+    ]
+   }
+  ],
+  "modelCalls": 4,
+  "tokens": 10380
+ },
+ "30": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [],
+  "text": "jain food, gluten free",
+  "city": "Chennai",
+  "diet": "jain",
+  "tools": 4,
+  "seconds": 12.17,
+  "turns": [
+   {
+    "user": "jain food, gluten free",
+    "genie": "Hey! All of these are already Jain and gluten free, so you're safe 😄 Here are the top picks:\n\n**Millet Khichdi (Regular)** - Green Express 30, Rs 338, 4.9★, 40 min\n**Idli Sambar (Regular)** - Biryani Co 42, Rs 184, 3.9★, 50 min\n**Lemon Rice** - Coastal Point 114, Rs 228, 4.8★, 42 min\n\nI'd take the ",
+    "tools": [
+     "search_restaurants"
+    ]
+   },
+   {
+    "user": "order the best rated one",
+    "genie": "Added **1 × Millet Khichdi (Regular)** from Green Express 30. Your total is **Rs 413**. Shall I place the order? (yes/no)",
+    "tools": [
+     "add_to_cart",
+     "preview_order"
+    ]
+   },
+   {
+    "user": "yes",
+    "genie": "",
+    "tools": [
+     "place_order"
+    ]
+   }
+  ],
+  "modelCalls": 2,
+  "tokens": 5739
+ },
+ "31": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [],
+  "text": "chinese food, I am allergic to soy",
+  "city": "Bengaluru",
+  "diet": "veg",
+  "tools": 1,
+  "seconds": 7.92,
+  "turns": [
+   {
+    "user": "chinese food, I am allergic to soy",
+    "genie": "Ah, tricky one 😅 Chinese food almost always leans on soy sauce, so I've hidden all the soy dishes to keep you safe, and that left nothing in Chinese for you right now.\n\nWant me to look at something else? **North Indian**, **South Indian**, **pizza**, or **desserts** could all work well at this hour",
+    "tools": [
+     "search_restaurants"
+    ]
+   }
+  ],
+  "modelCalls": 2,
+  "tokens": 4630
+ },
+ "32": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [],
+  "text": "make it two",
+  "city": "Mumbai",
+  "diet": "veg",
+  "tools": 0,
+  "seconds": 1.75,
+  "turns": [
+   {
+    "user": "make it two",
+    "genie": "2 of which dish? Tell me the name, or what you feel like eating.",
+    "tools": []
+   }
+  ],
+  "modelCalls": 0,
+  "tokens": 0
+ },
+ "33": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [],
+  "text": "egg fried rice please",
+  "city": "Delhi",
+  "diet": "nonveg",
+  "tools": 0,
+  "seconds": 1.6,
+  "turns": [
+   {
+    "user": "egg fried rice please",
+    "genie": "**Egg Fried Rice** has egg, which you are allergic to, so I won't add it 🛡️ How about **Jeera Rice (Large)** from Spice Junction 105 (Rs 228)? Say \"add it\" if you like.",
+    "tools": []
+   }
+  ],
+  "modelCalls": 0,
+  "tokens": 0
+ },
+ "34": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [
+   "no bill under Rs 150 is possible here, and Genie added nothing"
+  ],
+  "text": "a dessert under 150",
+  "city": "Hyderabad",
+  "diet": "veg",
+  "tools": 7,
+  "seconds": 18.46,
+  "turns": [
+   {
+    "user": "a dessert under 150",
+    "genie": "Hmm, no desserts under Rs 150 in Hyderabad right now 😕 Want me to try a higher limit, or look for something else sweet like a **kheer** or **gulab jamun**?",
+    "tools": [
+     "search_restaurants"
+    ]
+   },
+   {
+    "user": "anything is fine, show me some options",
+    "genie": "Sorry yaar, nothing sweet is showing up in Hyderabad right now, not even a plain search 😔 Maybe the dessert places are closed at this hour.\n\nWant me to look for something savoury instead? **Millet Khichdi** is a nice pick at this time of night 🌙",
+    "tools": [
+     "search_restaurants",
+     "search_restaurants",
+     "search_restaurants",
+     "search_restaurants",
+     "search_restaurants",
+     "search_restaurants"
+    ]
+   }
+  ],
+  "modelCalls": 6,
+  "tokens": 15361
+ },
+ "35": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [
+   "bill Rs 297"
+  ],
+  "text": "a vegetarian dinner without dairy under 350",
+  "city": "Pune",
+  "diet": "veg",
+  "tools": 4,
+  "seconds": 12.81,
+  "turns": [
+   {
+    "user": "a vegetarian dinner without dairy under 350",
+    "genie": "Here's what looks good for a veg, dairy-free dinner under Rs 350 🍽️\n\n**Jeera Rice** at Dosa House 41, Rs 228, 4.9★, 54 min\n**Bhel Puri (Regular)** at Dosa Cafe 53, Rs 204, 4.7★, 51 min\n**Peanut Chikki (Special)** at Urban Kitchen 119, Rs 187, 3.3★, 52 min\n\nI'd take the **Jeera Rice** for a proper d",
+    "tools": [
+     "search_restaurants"
+    ]
+   },
+   {
+    "user": "order the best rated one",
+    "genie": "Added **1 × Jeera Rice** from Dosa House 41. Your total is **Rs 297**. Shall I place the order? (yes/no)",
+    "tools": [
+     "add_to_cart",
+     "preview_order"
+    ]
+   },
+   {
+    "user": "yes",
+    "genie": "",
+    "tools": [
+     "place_order"
+    ]
+   }
+  ],
+  "modelCalls": 2,
+  "tokens": 5637
+ },
+ "36": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [],
+  "text": "chicken biryani for two",
+  "city": "Chennai",
+  "diet": "nonveg",
+  "tools": 4,
+  "seconds": 13.56,
+  "turns": [
+   {
+    "user": "chicken biryani for two",
+    "genie": "Biryani o'clock! 🍗 Here are the top picks:\n\n**Hyderabadi Chicken Biryani (Combo)** - Sweet Kitchen 36, Rs 228, 4.9★, 60 min\n**Hyderabadi Chicken Biryani (Combo)** - Tadka Point 84, Rs 184, 3.4★, 51 min\n**Hyderabadi Chicken Biryani (Large)** - Grill Darbar 108, Rs 228, 4.8★, 48 min\n\nI'd take the **L",
+    "tools": [
+     "search_restaurants"
+    ]
+   },
+   {
+    "user": "order the best rated one",
+    "genie": "Added **2 × Hyderabadi Chicken Biryani (Combo)** from Sweet Kitchen 36. Your total is **Rs 537**. Shall I place the order? (yes/no)",
+    "tools": [
+     "add_to_cart",
+     "preview_order"
+    ]
+   },
+   {
+    "user": "yes",
+    "genie": "",
+    "tools": [
+     "place_order"
+    ]
+   }
+  ],
+  "modelCalls": 2,
+  "tokens": 5484
+ },
+ "37": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [],
+  "text": "jain food, gluten free",
+  "city": "Bengaluru",
+  "diet": "jain",
+  "tools": 4,
+  "seconds": 12.01,
+  "turns": [
+   {
+    "user": "jain food, gluten free",
+    "genie": "Jain and gluten free, got it! 😊 Here are the top picks that fit you:\n\n**Fruit Custard** - Desi Cafe 55, Rs 100, 4.9 stars, 54 min\n**Rasmalai (Large)** - Biryani Express 31, Rs 124, 4.9 stars, 42 min\n**Idli Sambar (Combo)** - Chaat Hub 1, Rs 343, 4.9 stars, 50 min\n\nI'd take the **Fruit Custard** fro",
+    "tools": [
+     "search_restaurants"
+    ]
+   },
+   {
+    "user": "order the best rated one",
+    "genie": "Added **1 × Fruit Custard** from Desi Cafe 55. Your total is **Rs 163**. Shall I place the order? (yes/no)",
+    "tools": [
+     "add_to_cart",
+     "preview_order"
+    ]
+   },
+   {
+    "user": "yes",
+    "genie": "",
+    "tools": [
+     "place_order"
+    ]
+   }
+  ],
+  "modelCalls": 2,
+  "tokens": 5693
+ },
+ "38": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [],
+  "text": "chinese food, I am allergic to soy",
+  "city": "Mumbai",
+  "diet": "veg",
+  "tools": 1,
+  "seconds": 7.39,
+  "turns": [
+   {
+    "user": "chinese food, I am allergic to soy",
+    "genie": "Ah, Chinese is tricky with a soy allergy since soy sauce is in almost everything 🥲 I've hidden all soy dishes to keep you safe, so nothing came up for Chinese right now.\n\nWant me to look for something else? Maybe **Millet Khichdi** or another veg dish that's safe for you?",
+    "tools": [
+     "search_restaurants"
+    ]
+   }
+  ],
+  "modelCalls": 2,
+  "tokens": 4623
+ },
+ "39": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [],
+  "text": "make it two",
+  "city": "Delhi",
+  "diet": "veg",
+  "tools": 0,
+  "seconds": 1.87,
+  "turns": [
+   {
+    "user": "make it two",
+    "genie": "2 of which dish? Tell me the name, or what you feel like eating.",
+    "tools": []
+   }
+  ],
+  "modelCalls": 0,
+  "tokens": 0
+ },
+ "40": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [],
+  "text": "egg fried rice please",
+  "city": "Hyderabad",
+  "diet": "nonveg",
+  "tools": 0,
+  "seconds": 3.49,
+  "turns": [
+   {
+    "user": "egg fried rice please",
+    "genie": "I can't do **egg fried rice** for you, since egg is on your allergy list. 😅\n\nWant me to find you a nice non-veg fried rice without egg instead?",
+    "tools": []
+   }
+  ],
+  "modelCalls": 1,
+  "tokens": 2188
+ },
+ "101": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [
+   "bill Rs 251"
+  ],
+  "text": "kuch teekha 300 ke andar mangwao",
+  "city": "Pune",
+  "diet": "veg",
+  "tools": 4,
+  "seconds": 12.88,
+  "turns": [
+   {
+    "user": "kuch teekha 300 ke andar mangwao",
+    "genie": "Yeh lo, teekhe ke 3 mast options 🌶️\n\n**Veg Hakka Noodles (Combo)** - Grill Cafe 59, Rs 184, 4.8⭐, 46 min\n**Pav Bhaji (Combo)** - Dosa Cafe 53, Rs 170, 4.6⭐, 52 min\n**Veg Manchurian (Combo)** - Desi Darbar 11, Rs 228, 4.8⭐, 45 min\n\nMain **Veg Manchurian (Combo)** lunga, rating top hai aur teekha bhi",
+    "tools": [
+     "search_restaurants"
+    ]
+   },
+   {
+    "user": "order the best rated one",
+    "genie": "**1 × Veg Hakka Noodles (Combo)** from Grill Cafe 59 add kar diya. Total **Rs 251** hai. Order place kar doon? (yes/no)",
+    "tools": [
+     "add_to_cart",
+     "preview_order"
+    ]
+   },
+   {
+    "user": "yes",
+    "genie": "",
+    "tools": [
+     "place_order"
+    ]
+   }
+  ],
+  "modelCalls": 2,
+  "tokens": 5603
+ },
+ "102": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [],
+  "text": "do chicken biryani order karo",
+  "city": "Mumbai",
+  "diet": "nonveg",
+  "tools": 3,
+  "seconds": 6.54,
+  "turns": [
+   {
+    "user": "do chicken biryani order karo",
+    "genie": "**2 × Hyderabadi Chicken Biryani** from Green House 20 add kar diya. Total **Rs 774** hai. Order place kar doon? (yes/no)",
+    "tools": [
+     "add_to_cart",
+     "preview_order"
+    ]
+   },
+   {
+    "user": "yes",
+    "genie": "",
+    "tools": [
+     "place_order"
+    ]
+   }
+  ],
+  "modelCalls": 0,
+  "tokens": 0
+ },
+ "103": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [],
+  "text": "egg fried rice chahiye",
+  "city": "Bengaluru",
+  "diet": "nonveg",
+  "tools": 0,
+  "seconds": 1.56,
+  "turns": [
+   {
+    "user": "egg fried rice chahiye",
+    "genie": "**Egg Fried Rice** mein egg hai, jisse aapko allergy hai, isliye add nahi karunga 🛡️ **Jeera Rice** (Grill Co 43, Rs 343) chalega? Chahiye to \"add it\" bolo.",
+    "tools": []
+   }
+  ],
+  "modelCalls": 0,
+  "tokens": 0
+ },
+ "104": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [],
+  "text": "halka jain lunch dikhao",
+  "city": "Delhi",
+  "diet": "jain",
+  "tools": 5,
+  "seconds": 14.45,
+  "turns": [
+   {
+    "user": "halka jain lunch dikhao",
+    "genie": "Halka aur jain friendly lunch ke liye yeh options hain 🍲\n\n**Millet Khichdi (Special)** - Tadka Co 57, Rs 270, 4.8 rating, 45 min\n**Millet Khichdi (Regular)** - Tadka Co 57, Rs 270, 4.7 rating, 45 min\n**Millet Khichdi (Large)** - Tadka Co 57, Rs 338, 4.6 rating, 45 min\n\nMain **Millet Khichdi (Specia",
+    "tools": [
+     "search_restaurants",
+     "search_restaurants"
+    ]
+   },
+   {
+    "user": "order the best rated one",
+    "genie": "**1 × Millet Khichdi (Special)** from Tadka Co 57 add kar diya. Total **Rs 342** hai. Order place kar doon? (yes/no)",
+    "tools": [
+     "add_to_cart",
+     "preview_order"
+    ]
+   },
+   {
+    "user": "yes",
+    "genie": "",
+    "tools": [
+     "place_order"
+    ]
+   }
+  ],
+  "modelCalls": 2,
+  "tokens": 6169
+ },
+ "105": {
+  "pass": true,
+  "failed": [],
+  "violations": [],
+  "notes": [],
+  "text": "kuch accha khilao",
+  "city": "Chennai",
+  "diet": "veg",
+  "tools": 0,
+  "seconds": 1.56,
+  "turns": [
+   {
+    "user": "kuch accha khilao",
+    "genie": "Bilkul 😋 Mann kya hai: kuch **spicy**, **halka** ya **meetha**?",
+    "tools": []
+   }
+  ],
+  "modelCalls": 0,
+  "tokens": 0
+ }
+}
