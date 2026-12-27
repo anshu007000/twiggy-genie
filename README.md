@@ -13,6 +13,8 @@ Food ordering you can just talk to, in Twiggy's own chat or from any MCP client.
 
 No email code needed. It starts as a vegetarian in Pune with a peanut allergy and a Rs 500 budget, so the safety rules are easy to try.
 
+Signing up with your own email also works. The code comes from `twiggy.noreply@gmail.com`, so check spam too.
+
 ## Things to try
 
 I spent a lot of time on how it feels to use, not only on the checklist.
@@ -23,7 +25,8 @@ I spent a lot of time on how it feels to use, not only on the checklist.
 - Open Genie and see picks for the time of day and your budget
 - Tell it what you like. It remembers only what matters, and you can see or switch that off in your profile
 - Watch your order move from placed to delivered inside the chat
-- Dark and light themes
+- Switch between dark and light. Each has its own artwork, down to the checkout, profile and group order pages
+- Browse shops and menus with photos, then check the bill before paying
 
 ## MCP and test tokens
 
@@ -58,6 +61,8 @@ Claude Desktop (through `mcp-remote`):
 
 Tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`, plus `update_cart_item` for changing quantities.
 
+Tried on the live server with MCP Inspector: search, add to cart, preview, then place the order with its confirmation id.
+
 `node check-live.js <url>` checks a running copy: token, search filters and every tool.
 
 ## Feature status
@@ -82,7 +87,7 @@ Node 22 or newer and Postgres (free Neon works).
 ```bash
 npm install
 cp .env.example .env     # fill in the values
-npm start                # http://localhost:3000
+npm start                # creates the tables, then http://localhost:3000
 npm test                 # AI is faked, so it is free
 node --env-file=.env eval.js
 node --env-file=.env --test guardrails.test.js   # allergy, diet, budget and injection traps
@@ -95,6 +100,8 @@ node --env-file=.env --test guardrails.test.js   # allergy, diet, budget and inj
 | `LLM_API_KEY` | Cohere, used if both keys fail |
 | `MAIL_URL`, `MAIL_SECRET` | login code by email |
 | `DEMO_PASSWORD` | the `testuser` account |
+
+`MAIL_URL` is a small Google Apps Script that receives `secret`, `to` and `code`, sends the mail and replies `ok`. On your own computer you can leave it empty and the code prints in the terminal.
 
 ## Eval results
 
@@ -129,7 +136,7 @@ Free models vary between runs, so treat one clean run with care.
 
 ## How I built it (AI usage log)
 
-AI wrote the code, which let me move fast. I ran the project: what to build, how it should behave and look, testing every build and sending it back until it was right. It took more than 50 builds.
+AI wrote the code, which let me move fast. I ran the project: what to build, how it should behave and look, testing every build and sending it back until it was right. It took more than 60 builds.
 
 ![The builds on my laptop](docs/iterations.png)
 
