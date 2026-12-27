@@ -569,6 +569,16 @@
   html[data-theme=light] #checkout-page .bill { background: #fffaf6eb; }
   @media (max-aspect-ratio: 3/2) { body:has(#checkout-page:not([hidden]))::after, html[data-theme=light] body:has(#checkout-page:not([hidden]))::after { background-image: url(img/checkout-bg-tall.webp); } }
   @media (max-width: 800px) { body:has(#checkout-page:not([hidden]))::after { inset: 0; } }
+  /* backgrounds for profile, addresses and group order */
+  body:has(:is(#profile, #address-page):not([hidden]))::after, body:has(#group-page:not([hidden]))::after { content: ""; position: fixed; inset: 5rem 0 0; z-index: -1; background: url(img/account-bg.webp) center / cover, #74305f; background-blend-mode: multiply; }
+  body:has(#group-page:not([hidden]))::after { background-image: url(img/group-bg.webp); background-position: center bottom; }
+  html[data-theme=light] body:has(:is(#profile, #address-page):not([hidden]))::after { background: url(img/account-bg.webp) center / cover; }
+  html[data-theme=light] body:has(#group-page:not([hidden]))::after { background: url(img/group-bg.webp) center bottom / cover; }
+  html[data-theme=light] :is(#address-page, #group-page) > h2, html[data-theme=light] #profile > h2 { color: #46123f; }
+  html[data-theme=light] :is(#address-page, #group-page) .bill { background: #fff8faeb; }
+  @media (max-aspect-ratio: 3/2) { body:has(:is(#profile, #address-page):not([hidden]))::after, html[data-theme=light] body:has(:is(#profile, #address-page):not([hidden]))::after { background-image: url(img/account-bg-tall.webp); } }
+  @media (max-width: 800px) { body:has(:is(#profile, #address-page):not([hidden]))::after, body:has(#group-page:not([hidden]))::after { inset: 0; } }
+  #group-page { max-width: 36rem; margin: 0 auto; }
 </style>
 <style id="light">
 /* the light theme: the same rules as above with light colors */
