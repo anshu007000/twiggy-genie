@@ -61,6 +61,15 @@
   #restaurants li { display: flex; }
   .banner { align-self: stretch; margin: -1.2rem -1.2rem .4rem; padding: 1.4rem; text-align: center; font-size: 4rem;
     background: radial-gradient(circle, #c22f72, #4a1f55); }
+  .banner:has(img) { position: relative; aspect-ratio: 16 / 10; padding: 0; overflow: hidden; }
+  .banner:has(img) svg { display: none; }
+  /* with a photo, the rating sits under it so it does not cover the shop sign */
+  #restaurants .card:has(.shop-photo) > span:nth-child(3) { position: static; }
+  .banner .shop-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .dish-photo { flex: none; width: calc(100% + 2.4rem); max-width: none; margin: -1.2rem -1.2rem .4rem; aspect-ratio: 4 / 3; object-fit: cover; }
+  .pick-photo { flex: none; width: 3.4rem; height: 3.4rem; border-radius: .8rem; object-fit: cover; }
+  .sr-ic { position: relative; overflow: hidden; }
+  .sr-ic .sr-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .muted { color: var(--muted); font-size: .9rem; }
   .price { color: #ff6b97; font-size: 1.3rem; font-weight: 600; }
   .closed { opacity: .45; }
@@ -1048,7 +1057,7 @@
     moon: '<path d="M20 14.5A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.900 4.900l1.400 1.400M17.700 17.700l1.400 1.400M2 12h2M20 12h2M4.900 19.100l1.400-1.400M17.700 6.300l1.400-1.400"/>',
   };
-  const savedTheme = () => { try { return localStorage.getItem('theme') === 'light' ? 'light' : 'dark'; } catch { return 'dark'; } };
+  const savedTheme = () => { try { return localStorage.getItem('twiggy-theme') === 'light' ? 'light' : 'dark'; } catch { return 'dark'; } };
   function setTheme(theme) {
     document.documentElement.dataset.theme = theme;
     const dark = theme === 'dark';
@@ -1057,7 +1066,7 @@
   }
   $('#go-theme').onclick = () => {
     const theme = savedTheme() === 'dark' ? 'light' : 'dark';
-    try { localStorage.setItem('theme', theme); } catch { /* private window: only for now */ }
+    try { localStorage.setItem('twiggy-theme', theme); } catch { /* private window: only for now */ }
     setTheme(theme);
   };
   setTheme(savedTheme());
@@ -1082,6 +1091,17 @@
     .map((c) => c.trim()).filter(Boolean);
   let category = 'All';
 
+  // Food pictures live in img/food and img/shops, named after the dish or cuisine.
+  // A dish with no picture yet simply keeps the plain look
+  const photo = (folder, name, cls) => {
+    const img = make('img', '', cls);
+    img.alt = '';
+    img.loading = 'lazy';
+    img.onerror = () => img.remove();
+    img.src = `img/${folder}/${name.replace(/\s*\(.*?\)/g, '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-')}.webp`;
+    return img;
+  };
+
   function listRestaurants() {
     const words = $('#filter').value.trim().toLowerCase();
     const found = restaurants.filter((r) =>
@@ -1094,6 +1114,7 @@
       const card = make('button', '', r.is_open ? 'card' : 'card closed');
       const banner = make('span', '', 'banner');
       banner.innerHTML = icon(cuisinesOf(r).join());
+      banner.append(photo('shops', cuisinesOf(r)[0] ?? '', 'shop-photo'));
       card.append(banner, make('strong', r.name),
         make('span', `★ ${r.rating}`), make('span', cuisinesOf(r).join(', '), 'muted'),
         make('span', r.is_open ? 'Open now' : 'Closed now', r.is_open ? 'muted' : 'shut-label'));
@@ -1169,7 +1190,7 @@
     $('#dishes').replaceChildren(...currentMenu.dishes.filter(wanted).map((d) => {
       const li = make('li', '', 'card');
       li.dataset.id = dishId(d);
-      li.append(marks(d), make('strong', d.name),
+      li.append(photo('food', d.name, 'dish-photo'), marks(d), make('strong', d.name),
         make('span', `₹${d.price}`, 'price'), make('span', `★ ${d.rating}`, 'muted'),
         dishControl(d));
       return li;
@@ -1297,7 +1318,7 @@
       const what = gButton('', () => gSend(c.name), 'g-what');
       what.append(make('strong', c.dish), make('small', `${c.usual ? '⭐ Your usual · ' : ''}${money(c.price)} · ★ ${c.rating} · ${c.restaurant}`));
       what.title = 'See more places';
-      card.append(what, gButton('Add', () => cartTask(async () => {
+      card.append(photo('food', c.dish, 'pick-photo'), what, gButton('Add', () => cartTask(async () => {
         useCart(await call('/api/cart/items', { restaurantId: c.restaurantId, dishId: c.dishId, quantity: 1 }));
         toast(`${c.dish} added to your cart`);
       }), 'g-plus'));
@@ -2278,6 +2299,7 @@
     const b = make('button', '');
     b.type = 'button';
     b.innerHTML = `<i class="sr-ic">${icon(d.name)}</i><span class="sr-t"><strong></strong><small></small></span><span class="sr-r"><b></b><small></small></span>`;
+    b.querySelector('.sr-ic').append(photo('food', d.name, 'sr-photo'));
     b.querySelector('strong').textContent = d.name;
     b.querySelector('.sr-t small').replaceChildren(marks(d)); // the restaurant is in the group heading
     b.querySelector('.sr-r b').textContent = `\u20b9${d.price}`;
