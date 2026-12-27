@@ -837,6 +837,18 @@
   body:has(:is(#orders-page, #checkout-page, #profile, #address-page, #group-page):not([hidden]))::after { inset: 0; }
   html:not([data-theme=light]) body:has(#orders-page:not([hidden]))::after { background-color: #46183f; background-blend-mode: multiply; }
   html:not([data-theme=light]) :is(#orders-page > h2, #orders-list > p) { color: #fff; }
+  /* shops and dishes: artwork behind the lists */
+  body:has(section:not([hidden]) :is(#home, #menu):not([hidden]))::after { content: ""; position: fixed; inset: 0; z-index: -1; background: linear-gradient(#100a1085, #100a1085), url(img/shops-bg-dark.webp) center / cover; }
+  html[data-theme=light] body:has(section:not([hidden]) :is(#home, #menu):not([hidden]))::after { background: linear-gradient(#ffeef473, #ffeef473), url(img/shops-bg-light.webp) center / cover; }
+  @media (min-width: 801px) {
+    /* the banner fades into that artwork instead of into a flat colour */
+    body:has(section:not([hidden])) .hero { -webkit-mask-image: linear-gradient(#000 86%, #0000); mask-image: linear-gradient(#000 86%, #0000); }
+    /* light theme has its own daytime picture, shown almost whole */
+    html[data-theme=light] body:has(section:not([hidden])) .hero { height: calc(700 * var(--u)); background: linear-gradient(90deg, #ffeef4e6 0, #ffeef4bf 30%, #ffeef400 52%), url(img/hero-light.webp) right top calc(-170 * var(--u)) / 100% auto no-repeat; }
+  }
+  /* keeps words readable where they sit on the flowers */
+  html:not([data-theme=light]) body:has(section:not([hidden])) :is(nav strong, #menu > p, #home .row, .hero + * .row) { text-shadow: 0 0 .5rem #100a10, 0 0 .2rem #100a10; }
+  html[data-theme=light] body:has(section:not([hidden])) :is(#menu > p, #home .row) { text-shadow: 0 0 .5rem #fff, 0 0 .2rem #fff; }
 </style>
 <main>
 <h1>Twiggy Genie</h1>
