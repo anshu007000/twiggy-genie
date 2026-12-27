@@ -562,6 +562,13 @@
   #memory-list.off { opacity: .45; }
   #profile #memory li button { padding: 0 .6rem; background: transparent; border: 1px solid #ffffff38; }
   .g-note { align-self: flex-start; font-size: .8rem; opacity: .8; }
+  /* checkout background, tinted plum in the dark theme */
+  body:has(#checkout-page:not([hidden]))::after { content: ""; position: fixed; inset: 5rem 0 0; z-index: -1; background: url(img/checkout-bg.webp) center / cover, #46183f; background-blend-mode: multiply; }
+  html[data-theme=light] body:has(#checkout-page:not([hidden]))::after { background: url(img/checkout-bg.webp) center / cover; }
+  html[data-theme=light] #checkout-page > h2 { color: #46123f; }
+  html[data-theme=light] #checkout-page .bill { background: #fffaf6eb; }
+  @media (max-aspect-ratio: 3/2) { body:has(#checkout-page:not([hidden]))::after, html[data-theme=light] body:has(#checkout-page:not([hidden]))::after { background-image: url(img/checkout-bg-tall.webp); } }
+  @media (max-width: 800px) { body:has(#checkout-page:not([hidden]))::after { inset: 0; } }
 </style>
 <style id="light">
 /* the light theme: the same rules as above with light colors */
