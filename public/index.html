@@ -813,7 +813,14 @@
   html[data-theme=light] #profile #memory li button { background: transparent; border: 1px solid #77224b32; color: #3a1f2d; }
   html[data-theme=light] { color-scheme: light; }
   html[data-theme=light] .chat { background: #ffeff5f2; border-color: #ffd9e7; }
-  @media (min-width: 801px) { html[data-theme=light] body:has(section:not([hidden])) nav { background: #ffebf2ee; box-shadow: 0 .2rem 1rem #8a2a5018; } }
+  @media (min-width: 801px) {
+    /* see-through header like the dark theme; soft pills keep the text readable over the art */
+    html[data-theme=light] body:has(section:not([hidden])) nav { background: none; box-shadow: none; }
+    html[data-theme=light] body:has(section:not([hidden])) :is(nav .links, nav strong) { background: #ffebf2cc; border-radius: 3rem; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+    html[data-theme=light] body:has(section:not([hidden])) nav .links { padding: .3rem .5rem; }
+    html[data-theme=light] body:has(section:not([hidden])) nav strong { padding: .3rem 1.2rem .3rem .6rem; justify-self: start; }
+    html[data-theme=light] body:has(section:not([hidden])) nav :is(.tools .icon-btn, #avatar-btn) { background: #ffebf2d9; }
+  }
   html[data-theme=light] .ghost { color: #3a1f2d; background: #fff3f7e6; border-color: #e82562; }
   html[data-theme=light] #avatar, html[data-theme=light] .av { color: #fff; }
   html[data-theme=light] .g-what, html[data-theme=light] .g-what strong, html[data-theme=light] #cart-close { color: #2a1522; }
@@ -830,10 +837,6 @@
   body:has(:is(#orders-page, #checkout-page, #profile, #address-page, #group-page):not([hidden]))::after { inset: 0; }
   html:not([data-theme=light]) body:has(#orders-page:not([hidden]))::after { background-color: #46183f; background-blend-mode: multiply; }
   html:not([data-theme=light]) :is(#orders-page > h2, #orders-list > p) { color: #fff; }
-  @media (min-width: 801px) {
-    html[data-theme=light] body:has(:is(#orders-page, #checkout-page):not([hidden])) nav { background: #fff0d9d6; box-shadow: none; }
-    html[data-theme=light] body:has(:is(#profile, #address-page, #group-page):not([hidden])) nav { background: #ffe6ebd6; box-shadow: none; }
-  }
 </style>
 <main>
 <h1>Twiggy Genie</h1>
@@ -884,7 +887,7 @@
 
 <form id="verify" hidden>
   <h2>Check your email</h2>
-  <p>If the account exists, we sent a code. It can take a minute. Check spam too.</p>
+  <p>If the account exists, we sent a code. It can take a minute. <strong>(Check your spam folder too.)</strong></p>
   <input name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="6-digit code" required>
   <button>Verify</button>
   <p><a href="#login">Start again</a></p>
@@ -892,7 +895,7 @@
 
 <form id="reset" hidden>
   <h2>Set a new password</h2>
-  <p>If the account exists, we sent a code to its email.</p>
+  <p>If the account exists, we sent a code to its email. <strong>(Check your spam folder too.)</strong></p>
   <input name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="6-digit code" required>
   <input name="password" type="password" placeholder="New password (8+ characters)" minlength="8" required>
   <button>Change password</button>
