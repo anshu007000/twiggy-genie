@@ -826,6 +826,14 @@
     html[data-theme=light] .chat { background: #ffeff5ee; }
     html[data-theme=light] body:has(section:not([hidden])) nav { background: #ffebf2; box-shadow: 0 -.2rem 1rem #8a2a5018; }
   }
+  /* the header takes the page background: the artwork runs up behind it */
+  body:has(:is(#orders-page, #checkout-page, #profile, #address-page, #group-page):not([hidden]))::after { inset: 0; }
+  html:not([data-theme=light]) body:has(#orders-page:not([hidden]))::after { background-color: #46183f; background-blend-mode: multiply; }
+  html:not([data-theme=light]) :is(#orders-page > h2, #orders-list > p) { color: #fff; }
+  @media (min-width: 801px) {
+    html[data-theme=light] body:has(:is(#orders-page, #checkout-page):not([hidden])) nav { background: #fff0d9d6; box-shadow: none; }
+    html[data-theme=light] body:has(:is(#profile, #address-page, #group-page):not([hidden])) nav { background: #ffe6ebd6; box-shadow: none; }
+  }
 </style>
 <main>
 <h1>Twiggy Genie</h1>
